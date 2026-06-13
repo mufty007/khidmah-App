@@ -1,0 +1,314 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:khidmah/core/providers/app_providers.dart';
+import 'package:khidmah/core/theme/khidmah_colors.dart';
+import 'package:khidmah/features/auth/forgot_password_page.dart';
+import 'package:khidmah/features/auth/login_page.dart';
+import 'package:khidmah/features/auth/reset_password_page.dart';
+import 'package:khidmah/features/auth/signup_page.dart';
+import 'package:khidmah/features/home/volunteer_home_page.dart';
+import 'package:khidmah/features/home/volunteer_qr_page.dart';
+import 'package:khidmah/features/onboarding/volunteer_intro_page.dart';
+import 'package:khidmah/features/onboarding/welcome_onboarding_page.dart';
+import 'package:khidmah/features/discover/discover_page.dart';
+import 'package:khidmah/features/discover/opportunity_detail_page.dart';
+import 'package:khidmah/features/growth/growth_hub_page.dart';
+import 'package:khidmah/features/growth/growth_hub_tab.dart';
+import 'package:khidmah/features/growth/leaderboard_page.dart';
+import 'package:khidmah/features/messages/messages_hub_page.dart';
+import 'package:khidmah/features/notifications/notifications_page.dart';
+import 'package:khidmah/features/profile/edit_profile_page.dart';
+import 'package:khidmah/features/profile/profile_hub_page.dart';
+import 'package:khidmah/features/profile/availability_page.dart';
+import 'package:khidmah/features/profile/organizations_page.dart';
+import 'package:khidmah/features/schedule/schedule_hub_page.dart';
+import 'package:khidmah/features/shell/volunteer_shell.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthState, Supabase;
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+
+const _authRoutes = [
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+];
+const _publicRoutes = ['/welcome', ..._authRoutes];
+const _shellRoutes = [
+  '/home',
+  '/discover',
+  '/schedule',
+  '/messages',
+  '/notifications',
+  '/profile',
+];
+
+const _profileGrowthRedirects = {
+  '/profile/leaderboard': '/leaderboard',
+  '/profile/rewards': '/profile/growth?tab=rewards',
+  '/profile/kudos': '/profile/growth?tab=kudos',
+  '/profile/points-history': '/profile/growth?tab=points',
+  '/profile/certificates': '/profile/growth?tab=certificates',
+};
+
+bool _isKnownRoute(String path) {
+  return path == '/intro' ||
+      path == '/share/qr' ||
+      path == '/growth' ||
+      path == '/profile/growth' ||
+      path == '/leaderboard' ||
+      path == '/inbox' ||
+      _publicRoutes.contains(path) ||
+      _shellRoutes.contains(path) ||
+      path.startsWith('/discover/') ||
+      path.startsWith('/profile/');
+}
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final authListenable = _AuthListenable(ref);
+
+  return GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/welcome',
+    refreshListenable: authListenable,
+    redirect: (context, state) {
+      final session = Supabase.instance.client.auth.currentSession;
+      final path = state.matchedLocation;
+      final isAuthRoute = _authRoutes.contains(path);
+      final welcome = ref.read(welcomeCompleteProvider);
+
+      if (session == null) {
+        if (welcome.isLoading) {
+          if (path == '/welcome' || isAuthRoute) return null;
+          return '/welcome';
+        }
+        final welcomeDone = welcome.value ?? false;
+        if (!welcomeDone && path != '/welcome') return '/welcome';
+        if (welcomeDone && path == '/welcome') return '/login';
+        if (isAuthRoute) return null;
+        return welcomeDone ? '/login' : '/welcome';
+      }
+
+      final intro = ref.read(introCompleteProvider);
+      final role = ref.read(userRoleProvider);
+
+      // While async gates load, never land on an undefined path (e.g. `/`).
+      if (intro.isLoading || role.isLoading) {
+        if (_isKnownRoute(path) && path != '/login' && path != '/signup') {
+          return null;
+        }
+        return '/home';
+      }
+
+      if (isAuthRoute && path != '/reset-password') {
+        final introDone = intro.value ?? false;
+        return introDone ? '/home' : '/intro';
+      }
+
+      final introDone = intro.value ?? false;
+      if (!introDone && path != '/intro') return '/intro';
+      if (introDone && path == '/intro') return '/home';
+
+      if (role.hasValue && !role.requireValue.canAccessVolunteerApp) {
+        return '/login';
+      }
+
+      if (path == '/inbox') return '/notifications';
+
+      if (path == '/growth') {
+        if (state.uri.queryParameters['tab'] == 'leaderboard') {
+          return '/leaderboard';
+        }
+        final qs = state.uri.query;
+        return qs.isEmpty ? '/profile/growth' : '/profile/growth?$qs';
+      }
+
+      if (path == '/profile/growth' &&
+          state.uri.queryParameters['tab'] == 'leaderboard') {
+        return '/leaderboard';
+      }
+
+      final growthRedirect = _profileGrowthRedirects[path];
+      if (growthRedirect != null) return growthRedirect;
+
+      if (path == '/' || path.isEmpty || !_isKnownRoute(path)) {
+        return introDone ? '/home' : '/intro';
+      }
+
+      return null;
+    },
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 48, color: KhidmahColors.muted),
+              const SizedBox(height: 16),
+              Text(
+                'Page not found',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                state.uri.toString(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: KhidmahColors.muted),
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => context.go('/home'),
+                child: const Text('Go to Dashboard'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    routes: [
+      GoRoute(
+        path: '/welcome',
+        builder: (_, __) => const WelcomeOnboardingPage(),
+      ),
+      GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
+      GoRoute(path: '/signup', builder: (_, __) => const SignupPage()),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, __) => const ForgotPasswordPage(),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, __) => const ResetPasswordPage(),
+      ),
+      GoRoute(
+        path: '/intro',
+        builder: (_, __) => const VolunteerIntroPage(),
+      ),
+      GoRoute(
+        path: '/share/qr',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const VolunteerQrPage(),
+      ),
+      GoRoute(
+        path: '/leaderboard',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const LeaderboardPage(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return VolunteerShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home',
+                builder: (_, __) => const VolunteerHomePage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/discover',
+                builder: (_, __) => const DiscoverPage(),
+                routes: [
+                  GoRoute(
+                    path: ':opportunityId',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, state) => OpportunityDetailPage(
+                      opportunityId: state.pathParameters['opportunityId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/schedule',
+                builder: (_, __) => const ScheduleHubPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/messages',
+                builder: (_, __) => const MessagesHubPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/notifications',
+                builder: (_, __) => const NotificationsPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (_, __) => const ProfileHubPage(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (_, __) => const EditProfilePage(),
+                  ),
+                  GoRoute(
+                    path: 'growth',
+                    builder: (_, state) {
+                      final tabParam = state.uri.queryParameters['tab'];
+                      if (tabParam == 'certificates' || tabParam == 'certs') {
+                        return const GrowthHubPage(certificatesOnly: true);
+                      }
+                      final tab = GrowthHubTabX.fromQuery(tabParam);
+                      return GrowthHubPage(initialTab: tab);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'availability',
+                    builder: (_, __) => const AvailabilityPage(),
+                  ),
+                  GoRoute(
+                    path: 'organizations',
+                    builder: (_, __) => const OrganizationsPage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+});
+
+class _AuthListenable extends ChangeNotifier {
+  _AuthListenable(this._ref) {
+    _sub = _ref.read(authRepositoryProvider).authStateChanges.listen((_) {
+      notifyListeners();
+      _ref.invalidate(welcomeCompleteProvider);
+      _ref.invalidate(introCompleteProvider);
+      _ref.invalidate(userRoleProvider);
+      _ref.invalidate(dashboardProvider);
+      _ref.invalidate(headerProfileProvider);
+    });
+  }
+
+  final Ref _ref;
+  StreamSubscription<AuthState>? _sub;
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+}
