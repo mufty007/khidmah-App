@@ -80,13 +80,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             if (filtered.isEmpty) {
               return [
                 const SizedBox(height: 24),
-                const NfCard(
-                  child: NfEmpty(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'You’re all caught up',
-                    message:
-                        'Shift reminders, points and kudos will show up here.',
-                  ),
+                const NfEmpty(
+                  icon: Icons.notifications_none_rounded,
+                  title: 'You’re all caught up',
+                  message:
+                      'Shift reminders, points and kudos will show up here.',
                 ),
               ];
             }

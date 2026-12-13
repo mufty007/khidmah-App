@@ -10,6 +10,7 @@ class MessagesRepository {
   final SupabaseClient _client;
   RealtimeChannel? _inboxChannel;
   RealtimeChannel? _threadChannel;
+  RealtimeChannel? _reactionsChannel;
 
   void subscribeInbox(void Function() onChange) {
     _inboxChannel?.unsubscribe();
@@ -57,6 +58,73 @@ class MessagesRepository {
   void unsubscribeThread() {
     if (_threadChannel != null) _client.removeChannel(_threadChannel!);
     _threadChannel = null;
+    if (_reactionsChannel != null) _client.removeChannel(_reactionsChannel!);
+    _reactionsChannel = null;
+  }
+
+  /// Live reaction changes for an open chat. Kept on its own channel so a
+  /// database without the reactions table can't break message updates.
+  void subscribeReactions(String conversationId, void Function() onChange) {
+    if (_reactionsChannel != null) _client.removeChannel(_reactionsChannel!);
+    _reactionsChannel = _client
+        .channel('reactions-$conversationId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'message_reactions',
+          callback: (payload) {
+            final row = payload.newRecord.isNotEmpty
+                ? payload.newRecord
+                : payload.oldRecord;
+            final convo = row['conversation_id'];
+            if (convo == null || convo == conversationId) onChange();
+          },
+        )
+        .subscribe();
+  }
+
+  /// Reactions in a conversation; empty if reactions aren't set up yet.
+  Future<List<MessageReaction>> fetchReactions(String conversationId) async {
+    try {
+      final res = await _client
+          .from('message_reactions')
+          .select('message_id, user_id, emoji')
+          .eq('conversation_id', conversationId);
+      return [
+        for (final r in List<Map<String, dynamic>>.from(res as List))
+          MessageReaction(
+            messageId: r['message_id'] as String,
+            userId: r['user_id'] as String,
+            emoji: r['emoji'] as String,
+          ),
+      ];
+    } on PostgrestException {
+      return const [];
+    }
+  }
+
+  /// Sets (or replaces) my reaction on a message.
+  Future<void> setReaction({
+    required String messageId,
+    required String emoji,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    await _client.from('message_reactions').upsert({
+      'message_id': messageId,
+      'user_id': user.id,
+      'emoji': emoji,
+    }, onConflict: 'message_id,user_id');
+  }
+
+  Future<void> removeReaction(String messageId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    await _client
+        .from('message_reactions')
+        .delete()
+        .eq('message_id', messageId)
+        .eq('user_id', user.id);
   }
 
   /// Uploads a chat photo to the `chat-attachments` bucket and returns its
@@ -358,9 +426,12 @@ class MessagesRepository {
         .eq('user_id', user.id)
         .maybeSingle();
     final senderName = senderProfile?['full_name'] as String? ?? 'Someone';
-    final body = content.length > 50
-        ? '${content.substring(0, 50)}...'
-        : content;
+    final photo = imageUrlIn(content) != null;
+    final text = photo ? captionOf(content) : content;
+    final preview = text.length > 80 ? '${text.substring(0, 80)}…' : text;
+    final body = photo
+        ? (preview.isEmpty ? '📷 Photo' : '📷 $preview')
+        : preview;
 
     for (final p in List<Map<String, dynamic>>.from(participants as List)) {
       final recipientId = p['user_id'] as String;
@@ -371,7 +442,7 @@ class MessagesRepository {
             'recipientUserId': recipientId,
             'title': 'New message from $senderName',
             'body': body,
-            'link': '/volunteer/messages',
+            'link': '/volunteer/messages?conversation=$conversationId',
           },
         ),
       );

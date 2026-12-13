@@ -26,7 +26,7 @@ class _KhidmahAppState extends ConsumerState<KhidmahApp> {
       final inApp = ref.read(inAppNotificationServiceProvider);
       push.bindRouter(router);
       inApp.bindRouter(router);
-      await push.init(ref, inApp);
+      await push.init();
       await inApp.bind(ref);
     });
   }
@@ -36,9 +36,11 @@ class _KhidmahAppState extends ConsumerState<KhidmahApp> {
     final router = ref.watch(appRouterProvider);
 
     ref.listen<AsyncValue<AuthState>>(authStateProvider, (_, next) {
+      final state = next.valueOrNull;
+      ref.read(inAppNotificationServiceProvider).onAuthStateChanged(ref, state);
       ref
-          .read(inAppNotificationServiceProvider)
-          .onAuthStateChanged(ref, next.valueOrNull);
+          .read(pushNotificationServiceProvider)
+          .syncForUser(state?.session?.user.id);
     });
 
     return MaterialApp.router(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -7,9 +8,12 @@ import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
 import 'package:khidmah/data/models/message_models.dart';
 import 'package:khidmah/features/messages/widgets/emoji_panel.dart';
+import 'package:khidmah/data/repositories/messages_repository.dart';
 import 'package:khidmah/features/messages/widgets/message_bubble.dart';
+import 'package:khidmah/features/messages/widgets/reaction_menu.dart';
 import 'package:khidmah/features/shared/widgets/nightfall.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgrestException, StorageException;
 
 /// Full-screen conversation (1:1 or team), pushed over the inbox.
 class ChatPage extends ConsumerStatefulWidget {
@@ -25,6 +29,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
   List<ChatMessage> _messages = [];
+  List<MessageReaction> _reactions = [];
   ConversationDetail? _detail;
   bool _loading = true;
   bool _failed = false;
@@ -39,6 +44,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     ref
         .read(messagesRepositoryProvider)
         .subscribeThread(widget.conversationId, _load);
+    ref
+        .read(messagesRepositoryProvider)
+        .subscribeReactions(widget.conversationId, _loadReactions);
     _focus.addListener(() {
       if (_focus.hasFocus && _emojiOpen) setState(() => _emojiOpen = false);
     });
@@ -58,6 +66,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final repo = ref.read(messagesRepositoryProvider);
     try {
       final msgs = await repo.fetchMessages(widget.conversationId);
+      final reactions = await repo.fetchReactions(widget.conversationId);
       final detail =
           _detail ?? await repo.fetchConversationDetail(widget.conversationId);
       await ref
@@ -66,6 +75,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       if (!mounted) return;
       setState(() {
         _messages = msgs;
+        _reactions = reactions;
         _detail = detail;
         _loading = false;
         _failed = false;
@@ -80,6 +90,131 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         });
       }
     }
+  }
+
+  Future<void> _loadReactions() async {
+    final reactions = await ref
+        .read(messagesRepositoryProvider)
+        .fetchReactions(widget.conversationId);
+    if (mounted) setState(() => _reactions = reactions);
+  }
+
+  /// Sets my reaction to [emoji], or removes it if it's already my reaction.
+  /// Updates the screen right away and rolls back if the server refuses.
+  Future<void> _toggleReaction(ChatMessage m, String emoji) async {
+    final me = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    if (me == null) return;
+    final before = _reactions;
+    final mine = before
+        .where((r) => r.messageId == m.id && r.userId == me)
+        .firstOrNull;
+    final removing = mine?.emoji == emoji;
+    setState(() {
+      _reactions = [
+        for (final r in before)
+          if (!(r.messageId == m.id && r.userId == me)) r,
+        if (!removing)
+          MessageReaction(messageId: m.id, userId: me, emoji: emoji),
+      ];
+    });
+    HapticFeedback.selectionClick();
+
+    final repo = ref.read(messagesRepositoryProvider);
+    try {
+      if (removing) {
+        await repo.removeReaction(m.id);
+      } else {
+        await repo.setReaction(messageId: m.id, emoji: emoji);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _reactions = before);
+      final missing =
+          e is PostgrestException &&
+          (e.code == '42P01' ||
+              e.code == 'PGRST205' ||
+              e.message.contains('message_reactions'));
+      nfToast(
+        context,
+        missing
+            ? 'Reactions aren’t switched on yet.'
+            : 'Couldn’t add your reaction. Try again.',
+        error: true,
+      );
+    }
+  }
+
+  Future<void> _openReactionMenu(ChatMessage m, Rect anchor, bool isMe) async {
+    _focus.unfocus();
+    if (_emojiOpen) setState(() => _emojiOpen = false);
+    final me = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    final text = MessagesRepository.imageUrlIn(m.content) == null
+        ? m.content
+        : MessagesRepository.captionOf(m.content);
+    final choice = await showReactionMenu(
+      context,
+      anchor: anchor,
+      alignRight: isMe,
+      selected: _reactions
+          .where((r) => r.messageId == m.id && r.userId == me)
+          .firstOrNull
+          ?.emoji,
+      canCopy: text.trim().isNotEmpty,
+    );
+    if (choice == null || !mounted) return;
+    if (choice.copy) {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) nfToast(context, 'Copied');
+      return;
+    }
+    if (choice.emoji != null) await _toggleReaction(m, choice.emoji!);
+  }
+
+  void _showReactors(ChatMessage m) {
+    final me = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    final names = <String, String>{
+      for (final msg in _messages) msg.senderId: msg.senderName,
+      for (final p
+          in _detail?.participants ?? const <ConversationParticipant>[])
+        p.userId: p.fullName,
+    };
+    final list = _reactions.where((r) => r.messageId == m.id).toList()
+      ..sort(
+        (a, b) => (a.userId == me ? 0 : 1).compareTo(b.userId == me ? 0 : 1),
+      );
+    if (list.isEmpty) return;
+
+    showNfSheet<void>(
+      context,
+      builder: (ctx) => NfSheetBody(
+        title: 'Reactions',
+        subtitle: list.length == 1 ? '1 person' : '${list.length} people',
+        children: [
+          NfListCard(
+            children: [
+              for (final r in list)
+                NfRow(
+                  leading: NfAvatar(
+                    name: r.userId == me
+                        ? 'You'
+                        : (names[r.userId] ?? 'Member'),
+                    size: 40,
+                  ),
+                  title: r.userId == me ? 'You' : (names[r.userId] ?? 'Member'),
+                  subtitle: r.userId == me ? 'Tap to remove' : null,
+                  trailing: Text(r.emoji, style: const TextStyle(fontSize: 24)),
+                  onTap: r.userId == me
+                      ? () {
+                          Navigator.of(ctx).pop();
+                          _toggleReaction(m, r.emoji);
+                        }
+                      : null,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _send() async {
@@ -211,6 +346,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   List<Widget> _items(String? userId) {
     final out = <Widget>[];
+    final reactionsByMessage = <String, List<MessageReaction>>{};
+    for (final r in _reactions) {
+      reactionsByMessage.putIfAbsent(r.messageId, () => []).add(r);
+    }
     DateTime? lastDay;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -226,11 +365,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         out.add(ChatDayDivider(label: label));
         lastDay = day;
       }
+      final isMe = m.senderId == userId;
       out.add(
         MessageBubble(
           message: m,
-          isMe: m.senderId == userId,
+          isMe: isMe,
           showSenderName: _detail?.isGroup ?? false,
+          reactions: reactionsByMessage[m.id] ?? const [],
+          myUserId: userId,
+          onLongPress: (rect) => _openReactionMenu(m, rect, isMe),
+          onReactionTap: (e) => _toggleReaction(m, e),
+          onShowReactors: () => _showReactors(m),
         ),
       );
     }

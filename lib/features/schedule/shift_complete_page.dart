@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khidmah/core/providers/app_providers.dart';
+import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
 import 'package:khidmah/core/utils/badge_tiers.dart';
 import 'package:khidmah/core/utils/org_public_url.dart';
@@ -36,7 +37,18 @@ class ShiftCompletePage extends ConsumerWidget {
     final nextAt = level * 750;
     final toGo = pointsToNextLevel(points);
     final streak = dashboard?.currentStreak ?? 0;
-    final served = (dashboard?.stats.completedShifts ?? 0) + 1;
+    // Count served shifts from the (already refreshed) signup list, adding
+    // this one only if the refresh hasn't picked it up yet.
+    final servedShifts = (ref.watch(shiftsProvider).valueOrNull ?? const [])
+        .where(
+          (s) =>
+              s.status != 'cancelled' &&
+              (s.status == 'completed' || (s.hoursLogged ?? 0) > 0),
+        )
+        .toList();
+    final served =
+        servedShifts.length +
+        (servedShifts.any((s) => s.id == args.shift.id) ? 0 : 1);
 
     return Scaffold(
       backgroundColor: KhidmahColors.night,

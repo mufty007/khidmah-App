@@ -137,8 +137,14 @@ class VolunteerDashboardRepository {
             .toList()
           ..sort((a, b) => a.effectiveStart.compareTo(b.effectiveStart));
 
+    // Served shifts only: a past signup that was cancelled or never worked
+    // must not count toward shift badges and totals.
     final completed = validSignups
-        .where((s) => s.effectiveEnd.isBefore(now) || s.status == 'completed')
+        .where(
+          (s) =>
+              s.status != 'cancelled' &&
+              (s.status == 'completed' || (s.hoursLogged ?? 0) > 0),
+        )
         .length;
 
     final pendingApproval = validSignups

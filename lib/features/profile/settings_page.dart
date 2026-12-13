@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khidmah/core/providers/app_providers.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
+import 'package:khidmah/core/services/push_notification_service.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
 import 'package:khidmah/core/utils/org_public_url.dart';
 import 'package:khidmah/data/repositories/profile_repository.dart';
@@ -84,6 +85,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
     );
     if (yes != true) return;
+    await ref.read(pushNotificationServiceProvider).unregister();
     await ref.read(authRepositoryProvider).signOut();
     if (mounted) context.go('/login');
   }
@@ -148,6 +150,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
             section('NOTIFICATIONS', [
+              NfSwitchRow(
+                icon: Icons.notifications_active_outlined,
+                tone: KhidmahTone.violet,
+                title: 'Push notifications',
+                subtitle: 'Alerts on this phone',
+                value: _on('mobile_push'),
+                onChanged: (v) => _toggle(data, 'mobile_push', v),
+              ),
+              NfSwitchRow(
+                icon: Icons.chat_bubble_outline_rounded,
+                tone: KhidmahTone.green,
+                title: 'Messages',
+                subtitle: 'New chat messages',
+                value: _on('message_alerts'),
+                onChanged: (v) => _toggle(data, 'message_alerts', v),
+              ),
               NfSwitchRow(
                 icon: Icons.alarm_rounded,
                 tone: KhidmahTone.amber,

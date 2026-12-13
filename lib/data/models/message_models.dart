@@ -103,3 +103,18 @@ class MessageableUser {
   final String fullName;
   final String? email;
 }
+
+/// The quick reactions offered on a long-press, in display order.
+const kReactionEmojis = ['👍', '❤️', '🤲', '😂', '😮', '😢'];
+
+class MessageReaction {
+  const MessageReaction({
+    required this.messageId,
+    required this.userId,
+    required this.emoji,
+  });
+
+  final String messageId;
+  final String userId;
+  final String emoji;
+}

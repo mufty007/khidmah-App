@@ -293,26 +293,6 @@ class ProfileRepository {
     await _client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
-  Future<void> saveFcmToken(String profileId, String token) async {
-    final profile = await _client
-        .from('profiles')
-        .select('notification_preferences')
-        .eq('id', profileId)
-        .single();
-
-    final prefs = profile['notification_preferences'];
-    final map = prefs is Map<String, dynamic>
-        ? Map<String, dynamic>.from(prefs)
-        : <String, dynamic>{};
-    map['fcm_token'] = token;
-    map['fcm_updated_at'] = DateTime.now().toUtc().toIso8601String();
-
-    await _client
-        .from('profiles')
-        .update({'notification_preferences': map})
-        .eq('id', profileId);
-  }
-
   Future<List<Map<String, dynamic>>> fetchOrganizations() async {
     final identity = await _identity.fetch();
     if (identity?.volunteerProfileId == null) return [];

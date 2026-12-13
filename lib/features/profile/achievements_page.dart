@@ -102,15 +102,27 @@ class AchievementsPage extends ConsumerWidget {
           ),
         ),
         const NfSectionHeader(title: 'Your badges'),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: .78,
-          children: [for (final a in all) _BadgeCard(a: a)],
-        ),
+        // Rows of three that grow with their content, so long labels and
+        // large system font sizes never overflow a fixed-ratio tile.
+        for (var i = 0; i < all.length; i += 3) ...[
+          if (i > 0) const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var j = i; j < i + 3; j++) ...[
+                  if (j > i) const SizedBox(width: 10),
+                  Expanded(
+                    child: j < all.length
+                        ? _BadgeCard(a: all[j])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
       ],
     );
   }
@@ -125,11 +137,17 @@ class _BadgeCard extends StatelessWidget {
     return NfCard(
       radius: 20,
       dashed: !a.earned,
+      borderColor: a.earned ? null : KhidmahColors.line,
       shadow: a.earned,
       color: a.earned ? Colors.white : Colors.transparent,
-      padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+      padding: EdgeInsets.fromLTRB(
+        a.earned ? 8 : 10,
+        16,
+        a.earned ? 8 : 10,
+        14,
+      ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             width: 54,
@@ -137,6 +155,7 @@ class _BadgeCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: a.earned ? KhidmahColors.amberSoft : KhidmahColors.page,
               shape: BoxShape.circle,
+              border: a.earned ? null : Border.all(color: KhidmahColors.line),
               boxShadow: a.earned
                   ? const [
                       BoxShadow(color: KhidmahColors.amber, spreadRadius: 3),
@@ -153,23 +172,28 @@ class _BadgeCard extends StatelessWidget {
           Text(
             a.title,
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: NfType.rowTitle(
               color: a.earned ? KhidmahColors.ink : KhidmahColors.inkMuted,
-            ).copyWith(fontSize: 13),
+            ).copyWith(fontSize: 13, height: 1.2),
           ),
           const SizedBox(height: 2),
           Text(
             a.detail,
             textAlign: TextAlign.center,
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: NfType.meta(size: 11.5),
+            style: NfType.meta(size: 11.5).copyWith(height: 1.25),
           ),
-          if (!a.earned && a.progress > 0) ...[
+          if (!a.earned) ...[
+            const Spacer(),
             const SizedBox(height: 8),
-            NfProgressBar(value: a.progress, height: 4),
+            NfProgressBar(
+              value: a.progress,
+              height: 5,
+              track: const Color(0xFFEEEBFA),
+            ),
           ],
         ],
       ),

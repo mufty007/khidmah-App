@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -56,6 +55,8 @@ class InAppNotificationService {
             final row = payload.newRecord;
             if (row['user_id'] != userId) return;
             ref.invalidate(notificationsProvider);
+            // Chat messages get their own banner from the messages listener.
+            if (row['type'] == 'message') return;
             _showBanner(
               title: row['title'] as String? ?? 'Notification',
               body: stripHtmlForPreview(row['message'] as String? ?? ''),
@@ -92,7 +93,7 @@ class InAppNotificationService {
                   ? '${preview.substring(0, 80)}...'
                   : preview,
               onTap: () {
-                _router?.go('/messages');
+                _router?.go('/messages/chat/$conversationId');
               },
             );
           },
@@ -146,16 +147,6 @@ class InAppNotificationService {
             : null,
       ),
     );
-  }
-
-  void handleForegroundPush(RemoteMessage message) {
-    final title =
-        message.notification?.title ??
-        message.data['title'] as String? ??
-        'Notification';
-    final body =
-        message.notification?.body ?? message.data['body'] as String? ?? '';
-    _showBanner(title: title, body: body);
   }
 }
 

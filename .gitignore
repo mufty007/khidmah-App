@@ -46,3 +46,10 @@ app.*.map.json
 
 # Supabase / local env (never commit secrets)
 lib/core/config/env.json
+
+# Firebase service-account keys (server secret; never commit)
+*service-account*.json
+*firebase-adminsdk*.json
+
+# Supabase CLI scratch
+supabase/.temp/

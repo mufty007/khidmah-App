@@ -298,20 +298,15 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
             if (shown.isEmpty) {
               return [
                 const SizedBox(height: 24),
-                NfCard(
-                  child: NfEmpty(
-                    icon: Icons.search_off_rounded,
-                    title: 'No shifts match',
-                    message: 'Try another search, or loosen your filters.',
-                    actionLabel: filters.activeCount > 0
-                        ? 'Clear filters'
-                        : null,
-                    onAction: filters.activeCount > 0
-                        ? () =>
-                              ref.read(discoverFiltersProvider.notifier).state =
-                                  const DiscoverFilters()
-                        : null,
-                  ),
+                NfEmpty(
+                  icon: Icons.search_off_rounded,
+                  title: 'No shifts match',
+                  message: 'Try another search, or loosen your filters.',
+                  actionLabel: filters.activeCount > 0 ? 'Clear filters' : null,
+                  onAction: filters.activeCount > 0
+                      ? () => ref.read(discoverFiltersProvider.notifier).state =
+                            const DiscoverFilters()
+                      : null,
                 ),
               ];
             }

@@ -244,18 +244,14 @@ class _MessagesHubPageState extends ConsumerState<MessagesHubPage> {
           data: (all) {
             final list = _filtered(all);
             if (list.isEmpty) {
-              return NfCard(
-                child: NfEmpty(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  title: all.isEmpty
-                      ? 'No conversations yet'
-                      : 'Nothing matches',
-                  message: all.isEmpty
-                      ? 'Message a coordinator or start a team group.'
-                      : 'Try another search or filter.',
-                  actionLabel: all.isEmpty ? 'New message' : null,
-                  onAction: all.isEmpty ? _newMessage : null,
-                ),
+              return NfEmpty(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: all.isEmpty ? 'No conversations yet' : 'Nothing matches',
+                message: all.isEmpty
+                    ? 'Message a coordinator or start a team group.'
+                    : 'Try another search or filter.',
+                actionLabel: all.isEmpty ? 'New message' : null,
+                onAction: all.isEmpty ? _newMessage : null,
               );
             }
             return NfListCard(

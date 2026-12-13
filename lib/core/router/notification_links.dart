@@ -8,6 +8,11 @@ import 'package:khidmah/features/growth/growth_hub_tab.dart';
 /// Maps web-style notification [link] paths to volunteer shell routes.
 String? volunteerRouteFromNotificationLink(String? link) {
   if (link == null || link.isEmpty) return null;
+  final conversation = Uri.tryParse(link)?.queryParameters['conversation'];
+  if (conversation != null &&
+      RegExp(r'^[a-f0-9-]{36}$', caseSensitive: false).hasMatch(conversation)) {
+    return '/messages/chat/$conversation';
+  }
   final path = link.split('?').first.toLowerCase();
 
   if (path.contains('messages')) {
