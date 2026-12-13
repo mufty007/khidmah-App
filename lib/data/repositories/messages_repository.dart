@@ -419,7 +419,7 @@ class MessagesRepository {
         .insert({
           'type': 'group',
           'subject': subject,
-          if (orgId != null) 'organization_id': orgId,
+          'organization_id': ?orgId,
         })
         .select('id')
         .single();
@@ -448,7 +448,7 @@ class MessagesRepository {
         .from('conversations')
         .insert({
           'type': 'direct',
-          if (organizationId != null) 'organization_id': organizationId,
+          'organization_id': ?organizationId,
         })
         .select('id')
         .single();

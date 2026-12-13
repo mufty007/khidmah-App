@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
 
@@ -7,61 +8,96 @@ abstract final class KhidmahTheme {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: KhidmahColors.primary,
-        primary: KhidmahColors.primary,
-        secondary: KhidmahColors.gold,
-        surface: Colors.white,
+        seedColor: KhidmahColors.night,
+        primary: KhidmahColors.night,
+        onPrimary: Colors.white,
+        secondary: KhidmahColors.amber,
+        onSecondary: KhidmahColors.onAmber,
+        surface: KhidmahColors.card,
+        onSurface: KhidmahColors.ink,
+        error: KhidmahColors.danger,
       ),
-      scaffoldBackgroundColor: KhidmahColors.scaffold,
+      scaffoldBackgroundColor: KhidmahColors.page,
       fontFamily: GoogleFonts.outfit().fontFamily,
     );
 
-    final textTheme = GoogleFonts.outfitTextTheme(base.textTheme);
+    final textTheme = GoogleFonts.outfitTextTheme(base.textTheme).apply(
+      bodyColor: KhidmahColors.ink,
+      displayColor: KhidmahColors.ink,
+    );
+
+    final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(18));
 
     return base.copyWith(
       textTheme: textTheme,
       primaryTextTheme: textTheme,
+      splashFactory: InkSparkle.splashFactory,
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.white,
-        foregroundColor: KhidmahColors.primary,
+        backgroundColor: KhidmahColors.page,
+        foregroundColor: KhidmahColors.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
         titleTextStyle: GoogleFonts.outfit(
           fontSize: 20,
           fontWeight: FontWeight.w700,
-          color: KhidmahColors.primary,
+          color: KhidmahColors.ink,
         ),
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
+        color: KhidmahColors.card,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: KhidmahColors.cardBorder),
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: KhidmahColors.line),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: KhidmahColors.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: KhidmahColors.amber,
+          foregroundColor: KhidmahColors.onAmber,
+          disabledBackgroundColor: KhidmahColors.amber.withValues(alpha: 0.45),
+          disabledForegroundColor: KhidmahColors.onAmber.withValues(alpha: 0.6),
+          minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: pill,
           textStyle: GoogleFonts.outfit(
             fontWeight: FontWeight.w700,
-            fontSize: 14,
+            fontSize: 16,
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: KhidmahColors.night,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size(64, 52),
+          shape: pill,
+          textStyle: GoogleFonts.outfit(
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: KhidmahColors.primary,
-          side: const BorderSide(color: KhidmahColors.cardBorder),
+          foregroundColor: KhidmahColors.ink,
+          backgroundColor: KhidmahColors.card,
+          side: const BorderSide(color: KhidmahColors.line, width: 1.5),
+          minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          shape: pill,
+          textStyle: GoogleFonts.outfit(
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
           ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: KhidmahColors.violet,
           textStyle: GoogleFonts.outfit(
             fontWeight: FontWeight.w600,
             fontSize: 14,
@@ -70,51 +106,108 @@ abstract final class KhidmahTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
-        hintStyle: GoogleFonts.outfit(color: KhidmahColors.muted),
-        labelStyle: GoogleFonts.outfit(color: KhidmahColors.muted),
+        fillColor: KhidmahColors.card,
+        hintStyle: GoogleFonts.outfit(
+          color: KhidmahColors.placeholder,
+          fontWeight: FontWeight.w500,
+        ),
+        labelStyle: GoogleFonts.outfit(color: KhidmahColors.inkMuted),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: KhidmahColors.cardBorder),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: KhidmahColors.line, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: KhidmahColors.cardBorder),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: KhidmahColors.line, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: KhidmahColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: KhidmahColors.violet, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: KhidmahColors.danger, width: 1.5),
         ),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
       chipTheme: ChipThemeData(
         labelStyle: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        side: const BorderSide(color: KhidmahColors.line),
+        shape: const StadiumBorder(),
       ),
       listTileTheme: ListTileThemeData(
         titleTextStyle: GoogleFonts.outfit(
-          fontWeight: FontWeight.w600,
-          fontSize: 15,
-          color: KhidmahColors.primary,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+          color: KhidmahColors.ink,
         ),
         subtitleTextStyle: GoogleFonts.outfit(
-          fontSize: 13,
-          color: KhidmahColors.muted,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: KhidmahColors.inkMuted,
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? KhidmahColors.amber
+              : KhidmahColors.line,
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? KhidmahColors.night
+              : Colors.transparent,
+        ),
+        side: const BorderSide(color: KhidmahColors.line, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: KhidmahColors.amber,
+        linearTrackColor: KhidmahColors.violetSoft,
+      ),
+      dividerTheme: const DividerThemeData(
+        color: KhidmahColors.line,
+        thickness: 1,
+        space: 1,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: KhidmahColors.page,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: false,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: KhidmahColors.card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: GoogleFonts.outfit(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: KhidmahColors.ink,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        contentTextStyle: GoogleFonts.outfit(color: Colors.white),
-      ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        selectedLabelStyle: GoogleFonts.outfit(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-        ),
-        unselectedLabelStyle: GoogleFonts.outfit(
-          fontSize: 10,
+        backgroundColor: KhidmahColors.night,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        contentTextStyle: GoogleFonts.outfit(
+          color: Colors.white,
           fontWeight: FontWeight.w600,
         ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: KhidmahColors.ink,
+        unselectedLabelColor: KhidmahColors.inkMuted,
+        indicatorColor: KhidmahColors.amber,
+        labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+        unselectedLabelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w600),
       ),
     );
   }

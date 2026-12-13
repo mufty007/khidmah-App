@@ -1,4 +1,3 @@
-import 'package:khidmah/core/config/env.dart';
 
 /// Production web app base URL for org public pages (`/org/:slug`).
 const String kWebAppBaseUrl = String.fromEnvironment(

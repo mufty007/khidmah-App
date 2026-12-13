@@ -37,7 +37,7 @@ class ShiftMessageCard extends ConsumerWidget {
         height: 120,
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       ),
-      error: (_, __) => _ShiftCardShell(
+      error: (_, _) => _ShiftCardShell(
         title: 'Volunteer shift',
         subtitle: 'Tap to view details',
         points: null,

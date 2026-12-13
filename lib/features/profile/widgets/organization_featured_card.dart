@@ -349,7 +349,7 @@ class _OrgAvatar extends StatelessWidget {
           ? CachedNetworkImage(
               imageUrl: logoUrl!,
               fit: BoxFit.cover,
-              errorWidget: (_, __, ___) => _initial(),
+              errorWidget: (_, _, _) => _initial(),
             )
           : _initial(),
     );

@@ -116,7 +116,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return '/login';
       }
 
-      if (path == '/inbox') return '/notifications';
+      if (path == '/inbox') return '/messages';
 
       if (path == '/growth') {
         if (state.uri.queryParameters['tab'] == 'leaderboard') {
@@ -172,31 +172,36 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/welcome',
-        builder: (_, __) => const WelcomeOnboardingPage(),
+        builder: (_, _) => const WelcomeOnboardingPage(),
       ),
-      GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
-      GoRoute(path: '/signup', builder: (_, __) => const SignupPage()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(path: '/signup', builder: (_, _) => const SignupPage()),
       GoRoute(
         path: '/forgot-password',
-        builder: (_, __) => const ForgotPasswordPage(),
+        builder: (_, _) => const ForgotPasswordPage(),
       ),
       GoRoute(
         path: '/reset-password',
-        builder: (_, __) => const ResetPasswordPage(),
+        builder: (_, _) => const ResetPasswordPage(),
       ),
       GoRoute(
         path: '/intro',
-        builder: (_, __) => const VolunteerIntroPage(),
+        builder: (_, _) => const VolunteerIntroPage(),
       ),
       GoRoute(
         path: '/share/qr',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, __) => const VolunteerQrPage(),
+        builder: (_, _) => const VolunteerQrPage(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, _) => const NotificationsPage(),
       ),
       GoRoute(
         path: '/leaderboard',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, __) => const LeaderboardPage(),
+        builder: (_, _) => const LeaderboardPage(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -207,7 +212,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (_, __) => const VolunteerHomePage(),
+                builder: (_, _) => const VolunteerHomePage(),
               ),
             ],
           ),
@@ -215,7 +220,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/discover',
-                builder: (_, __) => const DiscoverPage(),
+                builder: (_, _) => const DiscoverPage(),
                 routes: [
                   GoRoute(
                     path: ':opportunityId',
@@ -232,7 +237,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/schedule',
-                builder: (_, __) => const ScheduleHubPage(),
+                builder: (_, _) => const ScheduleHubPage(),
               ),
             ],
           ),
@@ -240,15 +245,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/messages',
-                builder: (_, __) => const MessagesHubPage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/notifications',
-                builder: (_, __) => const NotificationsPage(),
+                builder: (_, _) => const MessagesHubPage(),
               ),
             ],
           ),
@@ -256,11 +253,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/profile',
-                builder: (_, __) => const ProfileHubPage(),
+                builder: (_, _) => const ProfileHubPage(),
                 routes: [
                   GoRoute(
                     path: 'edit',
-                    builder: (_, __) => const EditProfilePage(),
+                    builder: (_, _) => const EditProfilePage(),
                   ),
                   GoRoute(
                     path: 'growth',
@@ -275,11 +272,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   ),
                   GoRoute(
                     path: 'availability',
-                    builder: (_, __) => const AvailabilityPage(),
+                    builder: (_, _) => const AvailabilityPage(),
                   ),
                   GoRoute(
                     path: 'organizations',
-                    builder: (_, __) => const OrganizationsPage(),
+                    builder: (_, _) => const OrganizationsPage(),
                   ),
                 ],
               ),

@@ -1,144 +1,122 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
+import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
+/// Floating night-navy pill nav: Home · Discover · Schedule · Inbox · Profile.
 class VolunteerBottomNav extends StatelessWidget {
   const VolunteerBottomNav({
     super.key,
     required this.currentIndex,
     required this.onTap,
-    this.messagesBadge = 0,
-    this.notificationsBadge = 0,
-    this.moreMenuOpen = false,
+    this.inboxBadge = 0,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
-  final int messagesBadge;
-  final int notificationsBadge;
-  final bool moreMenuOpen;
+  final int inboxBadge;
 
-  static const labels = [
-    'Home',
-    'Discover',
-    'Schedule',
-    'Messages',
-    'Alerts',
-    'Profile',
-    'More',
-  ];
+  static const labels = ['Home', 'Discover', 'Schedule', 'Inbox', 'Profile'];
 
   static const icons = [
     Icons.home_outlined,
     Icons.explore_outlined,
-    Icons.calendar_month_outlined,
-    Icons.chat_bubble_outline,
-    Icons.notifications_outlined,
-    Icons.person_outline,
-    Icons.apps_outlined,
+    Icons.calendar_today_outlined,
+    Icons.chat_bubble_outline_rounded,
+    Icons.person_outline_rounded,
   ];
 
   static const activeIcons = [
-    Icons.home,
-    Icons.explore,
-    Icons.calendar_month,
-    Icons.chat_bubble,
-    Icons.notifications,
-    Icons.person,
-    Icons.apps,
+    Icons.home_rounded,
+    Icons.explore_rounded,
+    Icons.calendar_today_rounded,
+    Icons.chat_bubble_rounded,
+    Icons.person_rounded,
   ];
-
-  int _badgeForIndex(int i) {
-    if (i == 3) return messagesBadge;
-    if (i == 4) return notificationsBadge;
-    return 0;
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: KhidmahColors.cardBorder)),
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, 0, 14, bottomInset > 0 ? bottomInset : 18),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: KhidmahColors.night,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: KhidmahColors.night.withValues(alpha: .55),
+              blurRadius: 30,
+              spreadRadius: -10,
+              offset: const Offset(0, 14),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < labels.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(child: _item(i)),
+            ],
+          ],
+        ),
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: List.generate(labels.length, (i) {
-              final active = i == 6 ? moreMenuOpen : i == currentIndex;
-              final badge = _badgeForIndex(i);
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onTap(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active
-                              ? KhidmahColors.primary
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Icon(
-                              active ? activeIcons[i] : icons[i],
-                              size: 20,
-                              color: active ? Colors.white : KhidmahColors.muted,
-                            ),
-                            if (badge > 0)
-                              Positioned(
-                                right: -6,
-                                top: -4,
-                                child: Container(
-                                  width: 14,
-                                  height: 14,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    color: KhidmahColors.discoverOrange,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    badge > 9 ? '9+' : '$badge',
-                                    style: const TextStyle(
-                                      fontSize: 7,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        labels[i],
-                        style: GoogleFonts.outfit(
-                          fontSize: 8,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
-                          color: active
-                              ? KhidmahColors.primary
-                              : KhidmahColors.muted,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+    );
+  }
+
+  Widget _item(int i) {
+    final active = i == currentIndex;
+    final badge = i == 3 ? inboxBadge : 0;
+    final fg = active ? KhidmahColors.onAmber : KhidmahColors.lavender;
+    return Semantics(
+      selected: active,
+      button: true,
+      label: badge > 0 ? '${labels[i]}, $badge unread' : labels[i],
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(i),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: 54,
+          decoration: BoxDecoration(
+            color: active ? KhidmahColors.amber : Colors.transparent,
+            borderRadius: BorderRadius.circular(21),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(active ? activeIcons[i] : icons[i], size: 21, color: fg),
+                  const SizedBox(height: 4),
+                  Text(
+                    labels[i],
+                    maxLines: 1,
+                    style: GoogleFonts.outfit(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .22,
+                      color: fg,
+                    ),
+                  ),
+                ],
+              ),
+              if (badge > 0)
+                Positioned(
+                  top: 5,
+                  left: 0,
+                  right: 0,
+                  child: Align(
+                    alignment: const Alignment(.42, 0),
+                    child: NfCountBadge(count: badge),
                   ),
                 ),
-              );
-            }),
+            ],
           ),
         ),
       ),

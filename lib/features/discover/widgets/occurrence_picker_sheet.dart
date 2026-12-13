@@ -137,7 +137,7 @@ Future<List<DateTime>?> showOccurrencePicker({
       expand: false,
       initialChildSize: 0.6,
       maxChildSize: 0.9,
-      builder: (_, __) => OccurrencePickerSheet(
+      builder: (_, _) => OccurrencePickerSheet(
         opportunity: opportunity,
         dates: dates,
         signupCountsByDate: signupCountsByDate,

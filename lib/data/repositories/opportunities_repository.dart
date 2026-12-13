@@ -322,8 +322,8 @@ class OpportunitiesRepository {
     String? dateOfBirth,
   }) async {
     await _client.from('profiles').update({
-      if (gender != null) 'gender': gender,
-      if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
+      'gender': ?gender,
+      'date_of_birth': ?dateOfBirth,
     }).eq('id', profileId);
   }
 }

@@ -379,7 +379,7 @@ class _FilterDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
-      value: items.containsKey(value) ? value : 'all',
+      initialValue: items.containsKey(value) ? value : 'all',
       decoration: InputDecoration(
         labelText: label,
         isDense: true,

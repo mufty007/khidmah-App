@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:khidmah/core/providers/app_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
-import 'package:khidmah/features/auth/widgets/auth_scaffold.dart';
+import 'package:khidmah/features/auth/widgets/auth_common.dart';
+import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
 class ResetPasswordPage extends ConsumerStatefulWidget {
   const ResetPasswordPage({super.key});
@@ -15,8 +15,10 @@ class ResetPasswordPage extends ConsumerStatefulWidget {
 }
 
 class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
+  final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  bool _obscure = true;
   bool _loading = false;
   String? _error;
 
@@ -28,15 +30,8 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
   }
 
   Future<void> _submit() async {
-    if (_passwordController.text.length < 8) {
-      setState(() => _error = 'Password must be at least 8 characters');
-      return;
-    }
-    if (_passwordController.text != _confirmController.text) {
-      setState(() => _error = "Passwords don't match");
-      return;
-    }
-
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
@@ -45,11 +40,13 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
       await ref
           .read(authRepositoryProvider)
           .updatePassword(_passwordController.text);
-      if (mounted) context.go('/home');
+      if (!mounted) return;
+      nfToast(context, 'Password updated');
+      context.go('/home');
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
-      setState(() => _error = 'Failed to reset password.');
+      setState(() => _error = 'Couldn’t update your password. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -57,57 +54,75 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AuthScaffold(
+    return NfPage(
+      backLabel: 'Sign in',
       onBack: () => context.go('/login'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Create new password',
-            style: GoogleFonts.outfit(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              color: KhidmahColors.primary,
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 26),
+      children: [
+        const SizedBox(height: 34),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: NfIconTile(
+            icon: Icons.lock_reset_rounded,
+            tone: KhidmahTone.amber,
+            size: 68,
+            radius: 22,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Enter your new password below',
-            style: GoogleFonts.outfit(color: KhidmahColors.muted, fontSize: 14),
+        ),
+        const SizedBox(height: 22),
+        Text('Set a new password', style: NfType.h1()),
+        const SizedBox(height: 8),
+        Text(
+          'Choose a password with at least 8 characters.',
+          style: NfType.body(color: KhidmahColors.inkMuted),
+        ),
+        const SizedBox(height: 26),
+        Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              NfField(
+                label: 'New password',
+                icon: Icons.lock_outline_rounded,
+                controller: _passwordController,
+                obscure: _obscure,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: (v) => (v?.length ?? 0) < 8
+                    ? 'Password must be at least 8 characters'
+                    : null,
+                trailing: AuthEyeButton(
+                  obscured: _obscure,
+                  onTap: () => setState(() => _obscure = !_obscure),
+                ),
+              ),
+              const SizedBox(height: 14),
+              NfField(
+                label: 'Confirm password',
+                icon: Icons.lock_outline_rounded,
+                controller: _confirmController,
+                obscure: _obscure,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                validator: (v) => v != _passwordController.text
+                    ? 'Passwords don’t match'
+                    : null,
+              ),
+            ],
           ),
-          const SizedBox(height: 28),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
-            ),
-          TextField(
-            controller: _passwordController,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password'),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _confirmController,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Confirm password'),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _loading ? null : _submit,
-            child: _loading
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Update password'),
-          ),
+        ),
+        const SizedBox(height: 16),
+        if (_error != null) ...[
+          AuthMessage(text: _error!),
+          const SizedBox(height: 14),
         ],
-      ),
+        NfButton(
+          label: 'Update password',
+          style: NfButtonStyle.night,
+          loading: _loading,
+          onPressed: _submit,
+        ),
+      ],
     );
   }
 }

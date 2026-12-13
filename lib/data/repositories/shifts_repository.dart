@@ -113,7 +113,7 @@ class ShiftsRepository {
     await _client.from('volunteer_profiles').update({
       'availability': availability,
       'goals': mergedGoals,
-      if (blackoutDates != null) 'blackout_dates': blackoutDates,
+      'blackout_dates': ?blackoutDates,
     }).eq('id', volunteerProfileId);
   }
 
