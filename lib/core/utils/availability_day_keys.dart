@@ -18,8 +18,7 @@ const _legacyToFull = {
   'sun': 'sunday',
 };
 
-String normalizeAvailabilityDayKey(String key) =>
-    _legacyToFull[key] ?? key;
+String normalizeAvailabilityDayKey(String key) => _legacyToFull[key] ?? key;
 
 Map<String, Map<String, bool>> normalizeAvailabilityMap(
   Map<String, dynamic>? raw,

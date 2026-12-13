@@ -13,12 +13,13 @@ class VolunteerQrPage extends ConsumerWidget {
     final identity = ref.watch(volunteerIdentityProvider);
     final dashboard = ref.watch(dashboardProvider);
 
-    final userName = identity.value?.fullName ??
-        dashboard.valueOrNull?.userName ??
-        '';
-    final volunteerProfileId = identity.value?.volunteerProfileId ??
+    final userName =
+        identity.value?.fullName ?? dashboard.valueOrNull?.userName ?? '';
+    final volunteerProfileId =
+        identity.value?.volunteerProfileId ??
         dashboard.valueOrNull?.volunteerProfileId;
-    final upcomingShift = dashboard.valueOrNull?.upcomingShifts.isNotEmpty == true
+    final upcomingShift =
+        dashboard.valueOrNull?.upcomingShifts.isNotEmpty == true
         ? dashboard.valueOrNull!.upcomingShifts.first
         : null;
 
@@ -26,8 +27,7 @@ class VolunteerQrPage extends ConsumerWidget {
       userName: userName,
       volunteerProfileId: volunteerProfileId,
       upcomingShift: upcomingShift,
-      onClose: () =>
-          context.canPop() ? context.pop() : context.go('/home'),
+      onClose: () => context.canPop() ? context.pop() : context.go('/home'),
     );
   }
 }

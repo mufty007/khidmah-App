@@ -14,16 +14,27 @@ class VolunteerShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final inboxBadge = ref.watch(messagesUnreadProvider);
 
-    return Scaffold(
-      backgroundColor: KhidmahColors.page,
-      extendBody: true,
-      body: navigationShell,
-      bottomNavigationBar: VolunteerBottomNav(
-        currentIndex: navigationShell.currentIndex,
-        inboxBadge: inboxBadge,
-        onTap: (i) => navigationShell.goBranch(
-          i,
-          initialLocation: i == navigationShell.currentIndex,
+    // System back: pushed pages pop first (go_router asks the branch
+    // navigator before this route). At a tab's root, back returns to Home
+    // instead of closing the app; only Home exits.
+    return PopScope(
+      canPop: navigationShell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && navigationShell.currentIndex != 0) {
+          navigationShell.goBranch(0);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: KhidmahColors.page,
+        extendBody: true,
+        body: navigationShell,
+        bottomNavigationBar: VolunteerBottomNav(
+          currentIndex: navigationShell.currentIndex,
+          inboxBadge: inboxBadge,
+          onTap: (i) => navigationShell.goBranch(
+            i,
+            initialLocation: i == navigationShell.currentIndex,
+          ),
         ),
       ),
     );

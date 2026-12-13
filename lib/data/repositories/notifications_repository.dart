@@ -143,10 +143,9 @@ class NotificationsRepository {
         .eq('user_id', user.id)
         .eq('is_read', false);
 
-    final ids = List<Map<String, dynamic>>.from(res as List)
-        .where(_isMessageNotificationRow)
-        .map((n) => n['id'] as String)
-        .toList();
+    final ids = List<Map<String, dynamic>>.from(
+      res as List,
+    ).where(_isMessageNotificationRow).map((n) => n['id'] as String).toList();
 
     if (ids.isEmpty) return;
 

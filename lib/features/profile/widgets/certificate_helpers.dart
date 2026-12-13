@@ -19,9 +19,9 @@ Future<void> openOrganizationPublicPage(
   final uri = Uri.parse(url);
   if (!await canLaunchUrl(uri)) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open browser')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not open browser')));
     }
     return;
   }
@@ -65,18 +65,18 @@ Future<void> launchCertificateUrl(
 }) async {
   if (url == null || url.isEmpty) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(missingMessage)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(missingMessage)));
     }
     return;
   }
   final uri = Uri.tryParse(url);
   if (uri == null || !await canLaunchUrl(uri)) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open link')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not open link')));
     }
     return;
   }
@@ -84,12 +84,10 @@ Future<void> launchCertificateUrl(
 }
 
 TextStyle certificateSectionTitleStyle() => GoogleFonts.outfit(
-      fontSize: 15,
-      fontWeight: FontWeight.w700,
-      color: KhidmahColors.discoverNavy,
-    );
+  fontSize: 15,
+  fontWeight: FontWeight.w700,
+  color: KhidmahColors.discoverNavy,
+);
 
-TextStyle certificateMutedStyle() => GoogleFonts.outfit(
-      fontSize: 13,
-      color: KhidmahColors.discoverTextMuted,
-    );
+TextStyle certificateMutedStyle() =>
+    GoogleFonts.outfit(fontSize: 13, color: KhidmahColors.discoverTextMuted);

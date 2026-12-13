@@ -1,3 +1,6 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
+import 'package:khidmah/features/shared/widgets/nightfall.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -52,6 +55,106 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     _skills = List<String>.from(data.skills);
   }
 
+  bool _photoBusy = false;
+
+  Future<void> _changePhoto(ProfileData data, String? currentUrl) async {
+    final hasPhoto = currentUrl != null && currentUrl.isNotEmpty;
+    final choice = await showNfSheet<String>(
+      context,
+      builder: (ctx) => NfSheetBody(
+        title: 'Profile photo',
+        children: [
+          NfListCard(
+            children: [
+              NfRow(
+                leading: const NfIconTile(icon: Icons.photo_library_outlined),
+                title: 'Choose from library',
+                onTap: () => Navigator.of(ctx).pop('gallery'),
+              ),
+              NfRow(
+                leading: const NfIconTile(
+                  icon: Icons.photo_camera_outlined,
+                  tone: KhidmahTone.amber,
+                ),
+                title: 'Take a photo',
+                onTap: () => Navigator.of(ctx).pop('camera'),
+              ),
+              if (hasPhoto)
+                NfRow(
+                  leading: const NfIconTile(
+                    icon: Icons.delete_outline_rounded,
+                    tone: KhidmahTone.rose,
+                  ),
+                  title: 'Remove photo',
+                  onTap: () => Navigator.of(ctx).pop('remove'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final repo = ref.read(profileRepositoryProvider);
+
+    if (choice == 'remove') {
+      setState(() => _photoBusy = true);
+      try {
+        await repo.removeAvatar(data.profileId);
+        ref.invalidate(headerProfileProvider);
+        if (mounted) nfToast(context, 'Photo removed');
+      } catch (_) {
+        if (mounted) {
+          nfToast(context, 'Couldn’t remove the photo.', error: true);
+        }
+      } finally {
+        if (mounted) setState(() => _photoBusy = false);
+      }
+      return;
+    }
+
+    final XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+        preferredCameraDevice: CameraDevice.front,
+      );
+    } catch (_) {
+      if (mounted) nfToast(context, 'Couldn’t open your photos.', error: true);
+      return;
+    }
+    if (file == null || !mounted) return;
+
+    setState(() => _photoBusy = true);
+    try {
+      final bytes = await file.readAsBytes();
+      await repo.uploadAvatar(
+        profileId: data.profileId,
+        bytes: bytes,
+        extension: file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg',
+      );
+      ref.invalidate(headerProfileProvider);
+      if (mounted) nfToast(context, 'Profile photo updated');
+    } on StorageException catch (e) {
+      if (!mounted) return;
+      nfToast(
+        context,
+        e.message.toLowerCase().contains('bucket')
+            ? 'Photo uploads aren’t switched on for your organization yet.'
+            : 'Photo didn’t upload: ${e.message}',
+        error: true,
+      );
+    } catch (_) {
+      if (mounted) {
+        nfToast(context, 'Photo didn’t upload. Try again.', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
   Future<void> _save() async {
     final data = _data;
     if (data == null) return;
@@ -69,14 +172,14 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       ref.invalidate(headerProfileProvider);
       if (!mounted) return;
       context.pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile saved')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profile saved')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not save: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -166,7 +269,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
       data: (data) {
         final headerData = header.valueOrNull;
-        final initial = headerData?['initial']?.toString() ??
+        final initial =
+            headerData?['initial']?.toString() ??
             (data.fullName.isNotEmpty ? data.fullName[0].toUpperCase() : 'U');
         final avatarUrl = headerData?['avatar_url']?.toString();
         _bind(data, initial, avatarUrl);
@@ -237,18 +341,30 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        _EditAvatar(initial: initial, avatarUrl: avatarUrl),
+                        GestureDetector(
+                          onTap: _photoBusy
+                              ? null
+                              : () => _changePhoto(data, avatarUrl),
+                          child: _photoBusy
+                              ? const SizedBox(
+                                  width: 88,
+                                  height: 88,
+                                  child: CircularProgressIndicator(
+                                    color: KhidmahColors.gold,
+                                  ),
+                                )
+                              : _EditAvatar(
+                                  initial: initial,
+                                  avatarUrl: avatarUrl,
+                                ),
+                        ),
                         const SizedBox(height: 10),
                         TextButton(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Photo upload coming soon.'),
-                              ),
-                            );
-                          },
+                          onPressed: _photoBusy
+                              ? null
+                              : () => _changePhoto(data, avatarUrl),
                           child: Text(
-                            'Change photo',
+                            _photoBusy ? 'Uploading…' : 'Change photo',
                             style: GoogleFonts.outfit(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -263,7 +379,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 ),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      20,
+                      20,
+                      nfScrollBottom(context),
+                    ),
                     children: [
                       _FieldLabel('FULL NAME'),
                       _TextField(controller: _nameCtrl),
@@ -320,9 +441,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    selected
-                                        ? Icons.check_rounded
-                                        : Icons.add,
+                                    selected ? Icons.check_rounded : Icons.add,
                                     size: 16,
                                     color: selected
                                         ? Colors.white

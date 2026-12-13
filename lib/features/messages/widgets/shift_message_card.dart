@@ -17,14 +17,15 @@ class ShiftMessageCard extends ConsumerWidget {
   final VoidCallback onViewShift;
 
   static String? parseShiftId(String content) {
-    final structured = RegExp(r'\[\[shift:([a-f0-9-]{36})\]\]')
-        .firstMatch(content)
-        ?.group(1);
+    final structured = RegExp(
+      r'\[\[shift:([a-f0-9-]{36})\]\]',
+    ).firstMatch(content)?.group(1);
     if (structured != null) return structured;
 
-    return RegExp(r'/discover/([a-f0-9-]{36})', caseSensitive: false)
-        .firstMatch(content)
-        ?.group(1);
+    return RegExp(
+      r'/discover/([a-f0-9-]{36})',
+      caseSensitive: false,
+    ).firstMatch(content)?.group(1);
   }
 
   @override

@@ -1,12 +1,15 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
-import 'package:khidmah/core/utils/chat_colors.dart';
 import 'package:khidmah/data/models/message_models.dart';
+import 'package:khidmah/data/repositories/messages_repository.dart';
 import 'package:khidmah/features/messages/widgets/shift_message_card.dart';
+import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
+/// One chat message: incoming white bubble, outgoing night bubble, photo
+/// messages rendered inline, shift links rendered as a shift card.
 class MessageBubble extends StatelessWidget {
   const MessageBubble({
     super.key,
@@ -24,77 +27,169 @@ class MessageBubble extends StatelessWidget {
     final shiftId = ShiftMessageCard.parseShiftId(message.content);
     if (shiftId != null) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 14),
         child: Align(
           alignment: Alignment.centerLeft,
           child: ShiftMessageCard(
             shiftId: shiftId,
-            onViewShift: () => context.push('/discover/$shiftId'),
+            onViewShift: () => context.push('/shift/$shiftId?from=Chat'),
           ),
         ),
       );
     }
 
+    final imageUrl = MessagesRepository.imageUrlIn(message.content);
+    final text = imageUrl == null
+        ? message.content
+        : MessagesRepository.captionOf(message.content);
+    final maxWidth = MediaQuery.sizeOf(context).width * .78;
+    const r = Radius.circular(20);
+    const tail = Radius.circular(6);
+    final shape = BorderRadius.only(
+      topLeft: r,
+      topRight: r,
+      bottomLeft: isMe ? r : tail,
+      bottomRight: isMe ? tail : r,
+    );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
-        crossAxisAlignment:
-            isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: isMe
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
-          if (showSenderName && !isMe) ...[
+          if (showSenderName && !isMe)
             Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 4),
+              padding: const EdgeInsets.only(left: 8, bottom: 4),
               child: Text(
                 message.senderName,
-                style: GoogleFonts.outfit(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: senderNameColor(message.senderId),
+                style: NfType.meta(
+                  size: 12,
+                  color: KhidmahColors.violet,
+                ).copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          if (imageUrl != null)
+            GestureDetector(
+              onTap: () => _openPhoto(context, imageUrl),
+              child: ClipRRect(
+                borderRadius: shape,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth * .85,
+                    maxHeight: 320,
+                  ),
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.cover,
+                    placeholder: (_, _) => Container(
+                      width: 220,
+                      height: 220,
+                      color: KhidmahColors.violetSoft,
+                      alignment: Alignment.center,
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: KhidmahColors.violet,
+                      ),
+                    ),
+                    errorWidget: (_, _, _) => Container(
+                      width: 220,
+                      height: 140,
+                      color: KhidmahColors.violetSoft,
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.broken_image_outlined,
+                        color: KhidmahColors.violet,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (text.isNotEmpty) ...[
+            if (imageUrl != null) const SizedBox(height: 4),
+            Container(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+              decoration: BoxDecoration(
+                color: isMe ? KhidmahColors.night : Colors.white,
+                borderRadius: shape,
+                border: isMe ? null : Border.all(color: KhidmahColors.line),
+              ),
+              child: SelectableText(
+                text,
+                style: NfType.body(
+                  size: 14.5,
+                  color: isMe ? Colors.white : KhidmahColors.ink,
                 ),
               ),
             ),
           ],
-          Container(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isMe ? KhidmahColors.discoverNavy : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: isMe
-                  ? null
-                  : Border.all(color: KhidmahColors.cardBorder),
-              boxShadow: isMe
-                  ? null
-                  : [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-            ),
-            child: Text(
-              message.content,
-              style: GoogleFonts.outfit(
-                fontSize: 15,
-                color: isMe ? Colors.white : KhidmahColors.discoverNavy,
-                height: 1.4,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
           Padding(
-            padding: EdgeInsets.only(left: isMe ? 0 : 4, right: isMe ? 4 : 0),
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
             child: Text(
-              DateFormat('h:mm a').format(message.createdAt),
-              style: GoogleFonts.outfit(
-                fontSize: 11,
-                color: KhidmahColors.muted,
-              ),
+              DateFormat('h:mm a').format(message.createdAt.toLocal()),
+              style: NfType.meta(
+                size: 11,
+              ).copyWith(fontWeight: FontWeight.w600),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  static void _openPhoto(BuildContext context, String url) {
+    Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierColor: Colors.black,
+        pageBuilder: (ctx, _, _) => Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  maxScale: 5,
+                  child: Center(child: CachedNetworkImage(imageUrl: url)),
+                ),
+              ),
+              Positioned(
+                top: MediaQuery.paddingOf(ctx).top + 8,
+                left: 12,
+                child: NfCircleButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Close',
+                  dark: true,
+                  onTap: () => Navigator.of(ctx).pop(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small "TODAY" / "MON, JUN 2" divider between days.
+class ChatDayDivider extends StatelessWidget {
+  const ChatDayDivider({super.key, required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          const Expanded(child: Divider()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(label, style: NfType.overline(size: 11.5)),
+          ),
+          const Expanded(child: Divider()),
         ],
       ),
     );

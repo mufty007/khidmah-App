@@ -94,24 +94,24 @@ enum KhidmahTone { amber, violet, green, blue, rose, night, neutral }
 
 extension KhidmahToneColors on KhidmahTone {
   Color get soft => switch (this) {
-        KhidmahTone.amber => KhidmahColors.amberSoft,
-        KhidmahTone.violet => KhidmahColors.violetSoft,
-        KhidmahTone.green => KhidmahColors.greenSoft,
-        KhidmahTone.blue => KhidmahColors.blueSoft,
-        KhidmahTone.rose => KhidmahColors.roseSoft,
-        KhidmahTone.night => KhidmahColors.night,
-        KhidmahTone.neutral => KhidmahColors.page,
-      };
+    KhidmahTone.amber => KhidmahColors.amberSoft,
+    KhidmahTone.violet => KhidmahColors.violetSoft,
+    KhidmahTone.green => KhidmahColors.greenSoft,
+    KhidmahTone.blue => KhidmahColors.blueSoft,
+    KhidmahTone.rose => KhidmahColors.roseSoft,
+    KhidmahTone.night => KhidmahColors.night,
+    KhidmahTone.neutral => KhidmahColors.page,
+  };
 
   Color get strong => switch (this) {
-        KhidmahTone.amber => KhidmahColors.onAmber,
-        KhidmahTone.violet => KhidmahColors.violet,
-        KhidmahTone.green => KhidmahColors.green,
-        KhidmahTone.blue => KhidmahColors.blue,
-        KhidmahTone.rose => KhidmahColors.rose,
-        KhidmahTone.night => KhidmahColors.amber,
-        KhidmahTone.neutral => KhidmahColors.inkMuted,
-      };
+    KhidmahTone.amber => KhidmahColors.onAmber,
+    KhidmahTone.violet => KhidmahColors.violet,
+    KhidmahTone.green => KhidmahColors.green,
+    KhidmahTone.blue => KhidmahColors.blue,
+    KhidmahTone.rose => KhidmahColors.rose,
+    KhidmahTone.night => KhidmahColors.amber,
+    KhidmahTone.neutral => KhidmahColors.inkMuted,
+  };
 }
 
 /// Shared card shadow from the design: a hairline lift plus a soft drop.

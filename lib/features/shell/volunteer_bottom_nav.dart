@@ -38,7 +38,12 @@ class VolunteerBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, 0, 14, bottomInset > 0 ? bottomInset : 18),
+      padding: EdgeInsets.fromLTRB(
+        14,
+        0,
+        14,
+        bottomInset > 0 ? bottomInset : 18,
+      ),
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(

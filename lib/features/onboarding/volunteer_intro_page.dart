@@ -62,8 +62,11 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
       if (save) await _saveAll();
     } catch (_) {
       if (mounted) {
-        nfToast(context, 'Some settings didn’t save — you can change them later in Profile.',
-            error: true);
+        nfToast(
+          context,
+          'Some settings didn’t save — you can change them later in Profile.',
+          error: true,
+        );
       }
     }
     await ref.read(preferencesServiceProvider).setVolunteerIntroComplete();
@@ -79,7 +82,10 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
       ..['prayer_alerts'] = _prayerAlerts
       ..['ramadan_mode'] = _ramadanMode;
     await repo.saveProfile(
-      profile.copyWith(skills: _interests.toList(), notificationPreferences: prefs),
+      profile.copyWith(
+        skills: _interests.toList(),
+        notificationPreferences: prefs,
+      ),
     );
 
     final vpId = profile.volunteerProfileId;
@@ -87,10 +93,13 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
       final availability = <String, dynamic>{
         for (var d = 0; d < 7; d++)
           weekdayKeys[d]: {
-            for (final s in _slotKeys) s: _days.contains(d) && _slots.contains(s),
+            for (final s in _slotKeys)
+              s: _days.contains(d) && _slots.contains(s),
           },
       };
-      await ref.read(shiftsRepositoryProvider).saveAvailabilityAndPreferences(
+      await ref
+          .read(shiftsRepositoryProvider)
+          .saveAvailabilityAndPreferences(
             volunteerProfileId: vpId,
             availability: availability,
             goalsPatch: const {},
@@ -139,8 +148,8 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
                     onPressed: _saving
                         ? null
                         : () => _step < 2
-                            ? setState(() => _step++)
-                            : _finish(save: false),
+                              ? setState(() => _step++)
+                              : _finish(save: false),
                     child: const Text('Skip'),
                   ),
                 ],
@@ -157,7 +166,9 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
                         duration: const Duration(milliseconds: 250),
                         height: 5,
                         decoration: BoxDecoration(
-                          color: i <= _step ? KhidmahColors.amber : KhidmahColors.line,
+                          color: i <= _step
+                              ? KhidmahColors.amber
+                              : KhidmahColors.line,
                           borderRadius: BorderRadius.circular(3),
                         ),
                       ),
@@ -195,39 +206,39 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
   }
 
   List<Widget> _heading(String title, String body) => [
-        Text(title, style: NfType.h1()),
-        const SizedBox(height: 8),
-        Text(body, style: NfType.body(color: KhidmahColors.inkMuted)),
-        const SizedBox(height: 22),
-      ];
+    Text(title, style: NfType.h1()),
+    const SizedBox(height: 8),
+    Text(body, style: NfType.body(color: KhidmahColors.inkMuted)),
+    const SizedBox(height: 22),
+  ];
 
   List<Widget> _interestsStep() => [
-        ..._heading(
-          'What do you love to do?',
-          'Pick a few — we’ll suggest shifts that match. You can change these any time.',
-        ),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 2.3,
-          children: [
-            for (final (label, icon) in kInterestOptions)
-              _InterestTile(
-                label: label,
-                icon: icon,
-                selected: _interests.contains(label),
-                onTap: () => setState(() {
-                  _interests.contains(label)
-                      ? _interests.remove(label)
-                      : _interests.add(label);
-                }),
-              ),
-          ],
-        ),
-      ];
+    ..._heading(
+      'What do you love to do?',
+      'Pick a few — we’ll suggest shifts that match. You can change these any time.',
+    ),
+    GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 2.3,
+      children: [
+        for (final (label, icon) in kInterestOptions)
+          _InterestTile(
+            label: label,
+            icon: icon,
+            selected: _interests.contains(label),
+            onTap: () => setState(() {
+              _interests.contains(label)
+                  ? _interests.remove(label)
+                  : _interests.add(label);
+            }),
+          ),
+      ],
+    ),
+  ];
 
   List<Widget> _communityStep() {
     final orgs = ref.watch(organizationMembershipsProvider);
@@ -252,7 +263,11 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
                 children: [
                   for (final o in list)
                     NfRow(
-                      leading: NfAvatar(name: o.name, imageUrl: o.logoUrl, size: 44),
+                      leading: NfAvatar(
+                        name: o.name,
+                        imageUrl: o.logoUrl,
+                        size: 44,
+                      ),
                       title: o.name,
                       subtitle: [o.city, o.roleLabel]
                           .whereType<String>()
@@ -271,77 +286,77 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
   }
 
   List<Widget> _availabilityStep() => [
-        ..._heading(
-          'When can you serve?',
-          'We’ll prioritise shifts in these windows.',
-        ),
-        Row(
-          children: [
-            for (var d = 0; d < 7; d++) ...[
-              if (d > 0) const SizedBox(width: 6),
-              Expanded(
-                child: _DayToggle(
-                  letter: _dayLetters[d],
-                  label: weekdayKeys[d],
-                  selected: _days.contains(d),
-                  onTap: () => setState(
-                    () => _days.contains(d) ? _days.remove(d) : _days.add(d),
-                  ),
-                ),
+    ..._heading(
+      'When can you serve?',
+      'We’ll prioritise shifts in these windows.',
+    ),
+    Row(
+      children: [
+        for (var d = 0; d < 7; d++) ...[
+          if (d > 0) const SizedBox(width: 6),
+          Expanded(
+            child: _DayToggle(
+              letter: _dayLetters[d],
+              label: weekdayKeys[d],
+              selected: _days.contains(d),
+              onTap: () => setState(
+                () => _days.contains(d) ? _days.remove(d) : _days.add(d),
               ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < _slotKeys.length; i++)
-              NfChip(
-                label: _slotLabels[i],
-                icon: [
-                  Icons.wb_sunny_outlined,
-                  Icons.wb_twilight_rounded,
-                  Icons.nights_stay_outlined,
-                ][i],
-                selected: _slots.contains(_slotKeys[i]),
-                onTap: () => setState(() {
-                  final k = _slotKeys[i];
-                  _slots.contains(k) ? _slots.remove(k) : _slots.add(k);
-                }),
-              ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        NfListCard(
-          children: [
-            NfSwitchRow(
-              icon: Icons.notifications_active_outlined,
-              tone: KhidmahTone.amber,
-              title: 'Shift reminders',
-              subtitle: '2 hours before, and when check-in opens',
-              value: _reminders,
-              onChanged: (v) => setState(() => _reminders = v),
             ),
-            NfSwitchRow(
-              icon: Icons.mosque_outlined,
-              title: 'Prayer-time alerts',
-              subtitle: 'Heads-up when a shift overlaps a prayer',
-              value: _prayerAlerts,
-              onChanged: (v) => setState(() => _prayerAlerts = v),
-            ),
-            NfSwitchRow(
-              icon: Icons.nightlight_round,
-              tone: KhidmahTone.rose,
-              title: 'Ramadan mode',
-              subtitle: 'Move suggestions to evenings & nights',
-              value: _ramadanMode,
-              onChanged: (v) => setState(() => _ramadanMode = v),
-            ),
-          ],
+          ),
+        ],
+      ],
+    ),
+    const SizedBox(height: 12),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (var i = 0; i < _slotKeys.length; i++)
+          NfChip(
+            label: _slotLabels[i],
+            icon: [
+              Icons.wb_sunny_outlined,
+              Icons.wb_twilight_rounded,
+              Icons.nights_stay_outlined,
+            ][i],
+            selected: _slots.contains(_slotKeys[i]),
+            onTap: () => setState(() {
+              final k = _slotKeys[i];
+              _slots.contains(k) ? _slots.remove(k) : _slots.add(k);
+            }),
+          ),
+      ],
+    ),
+    const SizedBox(height: 22),
+    NfListCard(
+      children: [
+        NfSwitchRow(
+          icon: Icons.notifications_active_outlined,
+          tone: KhidmahTone.amber,
+          title: 'Shift reminders',
+          subtitle: '2 hours before, and when check-in opens',
+          value: _reminders,
+          onChanged: (v) => setState(() => _reminders = v),
         ),
-      ];
+        NfSwitchRow(
+          icon: Icons.mosque_outlined,
+          title: 'Prayer-time alerts',
+          subtitle: 'Heads-up when a shift overlaps a prayer',
+          value: _prayerAlerts,
+          onChanged: (v) => setState(() => _prayerAlerts = v),
+        ),
+        NfSwitchRow(
+          icon: Icons.nightlight_round,
+          tone: KhidmahTone.rose,
+          title: 'Ramadan mode',
+          subtitle: 'Move suggestions to evenings & nights',
+          value: _ramadanMode,
+          onChanged: (v) => setState(() => _ramadanMode = v),
+        ),
+      ],
+    ),
+  ];
 }
 
 class _InterestTile extends StatelessWidget {
@@ -395,8 +410,11 @@ class _InterestTile extends StatelessWidget {
                   ),
                 ),
                 if (selected)
-                  const Icon(Icons.check_circle_rounded,
-                      size: 18, color: KhidmahColors.amber),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: KhidmahColors.amber,
+                  ),
               ],
             ),
           ),

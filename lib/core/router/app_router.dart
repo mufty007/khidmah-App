@@ -14,19 +14,30 @@ import 'package:khidmah/features/home/volunteer_qr_page.dart';
 import 'package:khidmah/features/onboarding/volunteer_intro_page.dart';
 import 'package:khidmah/features/onboarding/welcome_onboarding_page.dart';
 import 'package:khidmah/features/discover/discover_page.dart';
+import 'package:khidmah/features/discover/booking_confirmed_page.dart';
 import 'package:khidmah/features/discover/opportunity_detail_page.dart';
+import 'package:khidmah/features/growth/certificates_page.dart';
 import 'package:khidmah/features/growth/growth_hub_page.dart';
+import 'package:khidmah/features/growth/send_kudos_page.dart';
 import 'package:khidmah/features/growth/growth_hub_tab.dart';
 import 'package:khidmah/features/growth/leaderboard_page.dart';
+import 'package:khidmah/features/messages/chat_page.dart';
 import 'package:khidmah/features/messages/messages_hub_page.dart';
 import 'package:khidmah/features/notifications/notifications_page.dart';
+import 'package:khidmah/features/profile/achievements_page.dart';
 import 'package:khidmah/features/profile/edit_profile_page.dart';
+import 'package:khidmah/features/profile/settings_page.dart';
 import 'package:khidmah/features/profile/profile_hub_page.dart';
 import 'package:khidmah/features/profile/availability_page.dart';
 import 'package:khidmah/features/profile/organizations_page.dart';
+import 'package:khidmah/features/schedule/events_page.dart';
+import 'package:khidmah/features/schedule/past_shifts_page.dart';
 import 'package:khidmah/features/schedule/schedule_hub_page.dart';
+import 'package:khidmah/features/schedule/shift_complete_page.dart';
+import 'package:khidmah/features/schedule/widgets/my_shift_sheet.dart';
 import 'package:khidmah/features/shell/volunteer_shell.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthState, Supabase;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthState, Supabase;
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -42,28 +53,34 @@ const _shellRoutes = [
   '/discover',
   '/schedule',
   '/messages',
-  '/notifications',
   '/profile',
 ];
 
 const _profileGrowthRedirects = {
-  '/profile/leaderboard': '/leaderboard',
+  '/notifications': '/home/notifications',
+  '/leaderboard': '/profile/leaderboard',
   '/profile/rewards': '/profile/growth?tab=rewards',
   '/profile/kudos': '/profile/growth?tab=kudos',
   '/profile/points-history': '/profile/growth?tab=points',
-  '/profile/certificates': '/profile/growth?tab=certificates',
 };
 
 bool _isKnownRoute(String path) {
   return path == '/intro' ||
       path == '/share/qr' ||
+      path == '/shift-complete' ||
+      path.startsWith('/shift/') ||
+      path.startsWith('/booked/') ||
       path == '/growth' ||
       path == '/profile/growth' ||
       path == '/leaderboard' ||
+      path == '/notifications' ||
       path == '/inbox' ||
       _publicRoutes.contains(path) ||
       _shellRoutes.contains(path) ||
+      path.startsWith('/home/') ||
       path.startsWith('/discover/') ||
+      path.startsWith('/schedule/') ||
+      path.startsWith('/messages/') ||
       path.startsWith('/profile/');
 }
 
@@ -119,16 +136,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (path == '/inbox') return '/messages';
 
       if (path == '/growth') {
-        if (state.uri.queryParameters['tab'] == 'leaderboard') {
-          return '/leaderboard';
+        final tab = state.uri.queryParameters['tab'];
+        if (tab == 'leaderboard') return '/profile/leaderboard';
+        if (tab == 'certificates' || tab == 'certs') {
+          return '/profile/certificates';
         }
         final qs = state.uri.query;
         return qs.isEmpty ? '/profile/growth' : '/profile/growth?$qs';
       }
 
-      if (path == '/profile/growth' &&
-          state.uri.queryParameters['tab'] == 'leaderboard') {
-        return '/leaderboard';
+      if (path == '/profile/growth') {
+        final tab = state.uri.queryParameters['tab'];
+        if (tab == 'leaderboard') return '/profile/leaderboard';
+        if (tab == 'certificates' || tab == 'certs') {
+          return '/profile/certificates';
+        }
       }
 
       final growthRedirect = _profileGrowthRedirects[path];
@@ -147,7 +169,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: KhidmahColors.muted),
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: KhidmahColors.muted,
+              ),
               const SizedBox(height: 16),
               Text(
                 'Page not found',
@@ -184,24 +210,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/reset-password',
         builder: (_, _) => const ResetPasswordPage(),
       ),
-      GoRoute(
-        path: '/intro',
-        builder: (_, _) => const VolunteerIntroPage(),
-      ),
+      GoRoute(path: '/intro', builder: (_, _) => const VolunteerIntroPage()),
       GoRoute(
         path: '/share/qr',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, _) => const VolunteerQrPage(),
       ),
       GoRoute(
-        path: '/notifications',
+        path: '/shift/:opportunityId',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, _) => const NotificationsPage(),
+        builder: (_, state) => OpportunityDetailPage(
+          opportunityId: state.pathParameters['opportunityId']!,
+          backLabel: state.uri.queryParameters['from'] ?? 'Back',
+        ),
       ),
       GoRoute(
-        path: '/leaderboard',
+        path: '/booked/:opportunityId',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, _) => const LeaderboardPage(),
+        builder: (_, state) => BookingConfirmedPage(
+          opportunityId: state.pathParameters['opportunityId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/shift-complete',
+        parentNavigatorKey: _rootNavigatorKey,
+        redirect: (_, state) =>
+            state.extra is ShiftCompleteArgs ? null : '/schedule',
+        builder: (_, state) =>
+            ShiftCompletePage(args: state.extra! as ShiftCompleteArgs),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -213,6 +249,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/home',
                 builder: (_, _) => const VolunteerHomePage(),
+                routes: [
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (_, _) =>
+                        const NotificationsPage(backLabel: 'Home'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -227,6 +270,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: _rootNavigatorKey,
                     builder: (_, state) => OpportunityDetailPage(
                       opportunityId: state.pathParameters['opportunityId']!,
+                      backLabel: 'Discover',
                     ),
                   ),
                 ],
@@ -238,6 +282,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/schedule',
                 builder: (_, _) => const ScheduleHubPage(),
+                routes: [
+                  GoRoute(
+                    path: 'availability',
+                    builder: (_, _) => const AvailabilityPage(),
+                  ),
+                  GoRoute(
+                    path: 'past',
+                    builder: (_, _) => const PastShiftsPage(),
+                  ),
+                  GoRoute(
+                    path: 'events',
+                    builder: (_, _) => const EventsPage(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -246,6 +304,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/messages',
                 builder: (_, _) => const MessagesHubPage(),
+                routes: [
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (_, _) =>
+                        const NotificationsPage(backLabel: 'Inbox'),
+                  ),
+                  GoRoute(
+                    path: 'chat/:conversationId',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (_, state) => ChatPage(
+                      conversationId: state.pathParameters['conversationId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -262,13 +334,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'growth',
                     builder: (_, state) {
-                      final tabParam = state.uri.queryParameters['tab'];
-                      if (tabParam == 'certificates' || tabParam == 'certs') {
-                        return const GrowthHubPage(certificatesOnly: true);
-                      }
-                      final tab = GrowthHubTabX.fromQuery(tabParam);
+                      final tab = GrowthHubTabX.fromQuery(
+                        state.uri.queryParameters['tab'],
+                      );
                       return GrowthHubPage(initialTab: tab);
                     },
+                  ),
+                  GoRoute(
+                    path: 'settings',
+                    builder: (_, _) => const SettingsPage(),
+                  ),
+                  GoRoute(
+                    path: 'achievements',
+                    builder: (_, _) => const AchievementsPage(),
+                  ),
+                  GoRoute(
+                    path: 'leaderboard',
+                    builder: (_, _) => const LeaderboardPage(),
+                  ),
+                  GoRoute(
+                    path: 'certificates',
+                    builder: (_, _) => const CertificatesPage(),
+                  ),
+                  GoRoute(
+                    path: 'send-kudos',
+                    builder: (_, _) => const SendKudosPage(),
                   ),
                   GoRoute(
                     path: 'availability',

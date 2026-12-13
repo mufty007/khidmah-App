@@ -45,7 +45,9 @@ class PushNotificationService {
       }
 
       FirebaseMessaging.onMessageOpenedApp.listen((msg) {
-        if (msg.data.isNotEmpty) handlePayload(Map<String, dynamic>.from(msg.data));
+        if (msg.data.isNotEmpty) {
+          handlePayload(Map<String, dynamic>.from(msg.data));
+        }
       });
     } catch (e) {
       if (kDebugMode) {
@@ -73,5 +75,6 @@ class PushNotificationService {
   }
 }
 
-final pushNotificationServiceProvider =
-    Provider<PushNotificationService>((_) => PushNotificationService());
+final pushNotificationServiceProvider = Provider<PushNotificationService>(
+  (_) => PushNotificationService(),
+);

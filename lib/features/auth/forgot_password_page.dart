@@ -40,7 +40,8 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           .resetPasswordForEmail(_emailController.text.trim());
       setState(() {
         _sent = true;
-        _message = 'Check your inbox — we’ve sent a link to set a new password.';
+        _message =
+            'Check your inbox — we’ve sent a link to set a new password.';
       });
     } on AuthException catch (e) {
       setState(() {

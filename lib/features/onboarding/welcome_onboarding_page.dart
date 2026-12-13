@@ -248,7 +248,9 @@ class _Splash extends StatelessWidget {
                               Container(
                                 width: 7,
                                 height: 7,
-                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: i == 0
@@ -418,10 +420,15 @@ class _Art extends StatelessWidget {
     );
   }
 
-  static Widget _floatCard({required Widget child, double width = 300, EdgeInsets? padding}) {
+  static Widget _floatCard({
+    required Widget child,
+    double width = 300,
+    EdgeInsets? padding,
+  }) {
     return Container(
       width: width,
-      padding: padding ?? const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -516,186 +523,205 @@ class _Art extends StatelessWidget {
   }
 
   List<Widget> _findShifts() => [
-        Positioned(
-          top: 18,
-          child: Container(
-            width: 290,
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .1),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.white.withValues(alpha: .16)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.search_rounded, size: 18, color: Colors.white),
-                const SizedBox(width: 8),
-                Text(
-                  'Try “kitchen”, “eid”, “saturday”',
-                  style: GoogleFonts.outfit(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: KhidmahColors.lavender,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    Positioned(
+      top: 18,
+      child: Container(
+        width: 290,
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: .16)),
         ),
-        Positioned(
-          top: 84,
-          left: 32,
-          child: _shiftCard('Eid Carnival Setup', 'Sat 6 AM', KhidmahTone.amber,
-              'Masjid · 1.2 mi', 400, .42, KhidmahColors.amber, '5/12'),
-        ),
-        Positioned(
-          top: 196,
-          right: 32,
-          child: _shiftCard('Iftar Meal Prep', 'Thu', KhidmahTone.violet,
-              'Community Kitchen · ends before Maghrib', 250, .75,
-              KhidmahColors.green, '9/12'),
-        ),
-        Positioned(
-          top: 168,
-          right: 18,
-          child: Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: KhidmahColors.amber,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: KhidmahColors.amber.withValues(alpha: .6),
-                  blurRadius: 24,
-                  spreadRadius: -8,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: const Icon(Icons.add_rounded, color: KhidmahColors.onAmber),
-          ),
-        ),
-        Positioned(
-          bottom: 4,
-          child: _glass(
-            'Shifts near you this week',
-            leading: Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: KhidmahColors.live,
-                shape: BoxShape.circle,
+        child: Row(
+          children: [
+            const Icon(Icons.search_rounded, size: 18, color: Colors.white),
+            const SizedBox(width: 8),
+            Text(
+              'Try “kitchen”, “eid”, “saturday”',
+              style: GoogleFonts.outfit(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: KhidmahColors.lavender,
               ),
             ),
+          ],
+        ),
+      ),
+    ),
+    Positioned(
+      top: 84,
+      left: 32,
+      child: _shiftCard(
+        'Eid Carnival Setup',
+        'Sat 6 AM',
+        KhidmahTone.amber,
+        'Masjid · 1.2 mi',
+        400,
+        .42,
+        KhidmahColors.amber,
+        '5/12',
+      ),
+    ),
+    Positioned(
+      top: 196,
+      right: 32,
+      child: _shiftCard(
+        'Iftar Meal Prep',
+        'Thu',
+        KhidmahTone.violet,
+        'Community Kitchen · ends before Maghrib',
+        250,
+        .75,
+        KhidmahColors.green,
+        '9/12',
+      ),
+    ),
+    Positioned(
+      top: 168,
+      right: 18,
+      child: Container(
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(
+          color: KhidmahColors.amber,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: KhidmahColors.amber.withValues(alpha: .6),
+              blurRadius: 24,
+              spreadRadius: -8,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: const Icon(Icons.add_rounded, color: KhidmahColors.onAmber),
+      ),
+    ),
+    Positioned(
+      bottom: 4,
+      child: _glass(
+        'Shifts near you this week',
+        leading: Container(
+          width: 8,
+          height: 8,
+          decoration: const BoxDecoration(
+            color: KhidmahColors.live,
+            shape: BoxShape.circle,
           ),
         ),
-      ];
+      ),
+    ),
+  ];
 
   List<Widget> _points() => [
-        Container(
-          width: 236,
-          height: 236,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: KhidmahColors.amber, width: 10),
+    Container(
+      width: 236,
+      height: 236,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: KhidmahColors.amber, width: 10),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            '2,690',
+            style: GoogleFonts.outfit(
+              fontSize: 46,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1.4,
+              color: Colors.white,
+            ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '2,690',
-                style: GoogleFonts.outfit(
-                  fontSize: 46,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1.4,
-                  color: Colors.white,
-                ),
+          Text(
+            'points earned',
+            style: GoogleFonts.outfit(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: KhidmahColors.lavender,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            decoration: BoxDecoration(
+              color: KhidmahColors.amber,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'Level 4 · Helper',
+              style: GoogleFonts.outfit(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: KhidmahColors.onAmber,
               ),
-              Text(
-                'points earned',
-                style: GoogleFonts.outfit(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: KhidmahColors.lavender,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                decoration: BoxDecoration(
-                  color: KhidmahColors.amber,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Level 4 · Helper',
+            ),
+          ),
+        ],
+      ),
+    ),
+    Positioned(
+      top: 28,
+      left: 10,
+      child: _floatCard(
+        width: 196,
+        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+        child: Row(
+          children: [
+            const NfIconTile(
+              icon: Icons.schedule_rounded,
+              tone: KhidmahTone.amber,
+              size: 36,
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '+250 pts',
                   style: GoogleFonts.outfit(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: KhidmahColors.onAmber,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: KhidmahColors.green,
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          top: 28,
-          left: 10,
-          child: _floatCard(
-            width: 196,
-            padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-            child: Row(
-              children: [
-                const NfIconTile(icon: Icons.schedule_rounded, tone: KhidmahTone.amber, size: 36),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '+250 pts',
-                      style: GoogleFonts.outfit(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: KhidmahColors.green,
-                      ),
-                    ),
-                    Text('Iftar Meal Prep · 2.5h', style: NfType.meta(size: 12)),
-                  ],
-                ),
+                Text('Iftar Meal Prep · 2.5h', style: NfType.meta(size: 12)),
               ],
             ),
-          ),
+          ],
         ),
-        Positioned(
-          top: 60,
-          right: 14,
-          child: _glass('8-week streak', icon: Icons.local_fire_department_rounded),
-        ),
-        Positioned(
-          bottom: 40,
-          right: 10,
-          child: _floatCard(
-            width: 172,
-            padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-            child: Row(
+      ),
+    ),
+    Positioned(
+      top: 60,
+      right: 14,
+      child: _glass('8-week streak', icon: Icons.local_fire_department_rounded),
+    ),
+    Positioned(
+      bottom: 40,
+      right: 10,
+      child: _floatCard(
+        width: 172,
+        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+        child: Row(
+          children: [
+            const NfIconTile(icon: Icons.workspace_premium_rounded, size: 36),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const NfIconTile(icon: Icons.workspace_premium_rounded, size: 36),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Kitchen Pro', style: NfType.title(size: 13.5)),
-                    Text('Badge unlocked', style: NfType.meta(size: 12)),
-                  ],
-                ),
+                Text('Kitchen Pro', style: NfType.title(size: 13.5)),
+                Text('Badge unlocked', style: NfType.meta(size: 12)),
               ],
             ),
-          ),
+          ],
         ),
-        Positioned(bottom: 6, left: 22, child: _glass('1 hour = 100 pts')),
-      ];
+      ),
+    ),
+    Positioned(bottom: 6, left: 22, child: _glass('1 hour = 100 pts')),
+  ];
 
   List<Widget> _together() {
     const names = ['F', 'Y', 'B', 'M', 'K', 'O'];
@@ -730,7 +756,10 @@ class _Art extends StatelessWidget {
               width: 52,
               height: 52,
               alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: tones[i].soft),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: tones[i].soft,
+              ),
               child: Text(
                 names[i],
                 style: GoogleFonts.outfit(
@@ -755,7 +784,11 @@ class _Art extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.groups_rounded, color: KhidmahColors.amber, size: 20),
+              const Icon(
+                Icons.groups_rounded,
+                color: KhidmahColors.amber,
+                size: 20,
+              ),
               Text(
                 'Your team',
                 style: GoogleFonts.outfit(
@@ -785,14 +818,24 @@ class _Art extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const NfAvatar(name: 'Fatima', size: 34, tone: KhidmahTone.violet),
+                  const NfAvatar(
+                    name: 'Fatima',
+                    size: 34,
+                    tone: KhidmahTone.violet,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Fatima sent you kudos', style: NfType.title(size: 13.5)),
-                        Text('Kitchen Coordinator', style: NfType.meta(size: 11.5)),
+                        Text(
+                          'Fatima sent you kudos',
+                          style: NfType.title(size: 13.5),
+                        ),
+                        Text(
+                          'Kitchen Coordinator',
+                          style: NfType.meta(size: 11.5),
+                        ),
                       ],
                     ),
                   ),
@@ -824,7 +867,9 @@ class _Art extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text('Thursday', style: NfType.title(size: 14.5))),
+                  Expanded(
+                    child: Text('Thursday', style: NfType.title(size: 14.5)),
+                  ),
                   Text(
                     'Prayer-aware',
                     style: GoogleFonts.outfit(
@@ -860,7 +905,10 @@ class _Art extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 10),
                                 const Expanded(
-                                  child: Divider(height: 1, color: KhidmahColors.line),
+                                  child: Divider(
+                                    height: 1,
+                                    color: KhidmahColors.line,
+                                  ),
                                 ),
                               ],
                             ),
@@ -873,16 +921,25 @@ class _Art extends StatelessWidget {
                       width: 150,
                       height: 115,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: KhidmahColors.amberSoft,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: KhidmahColors.amber, width: 1.5),
+                          border: Border.all(
+                            color: KhidmahColors.amber,
+                            width: 1.5,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Iftar Meal Prep', style: NfType.title(size: 13.5)),
+                            Text(
+                              'Iftar Meal Prep',
+                              style: NfType.title(size: 13.5),
+                            ),
                             Text(
                               '4:30 – 7:00 PM',
                               style: GoogleFonts.outfit(
@@ -934,7 +991,10 @@ class _Art extends StatelessWidget {
       ),
       Positioned(
         bottom: 10,
-        child: _glass('Wraps up before Maghrib', icon: Icons.nights_stay_rounded),
+        child: _glass(
+          'Wraps up before Maghrib',
+          icon: Icons.nights_stay_rounded,
+        ),
       ),
     ];
   }

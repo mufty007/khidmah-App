@@ -35,9 +35,7 @@ class _OccurrencePickerSheetState extends State<OccurrencePickerSheet> {
     final needed = widget.opportunity.volunteersNeeded ?? 0;
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,10 +85,10 @@ class _OccurrencePickerSheetState extends State<OccurrencePickerSheet> {
                     alreadySigned
                         ? 'Already signed up'
                         : isFull
-                            ? 'Full'
-                            : needed > 0
-                                ? '${needed - count} spots left'
-                                : 'Available',
+                        ? 'Full'
+                        : needed > 0
+                        ? '${needed - count} spots left'
+                        : 'Available',
                     style: KhidmahTypography.subtitle(
                       color: disabled ? KhidmahColors.muted : null,
                     ),

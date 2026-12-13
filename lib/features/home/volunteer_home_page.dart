@@ -12,6 +12,7 @@ import 'package:khidmah/core/utils/opportunity_display.dart';
 import 'package:khidmah/core/utils/shift_status.dart';
 import 'package:khidmah/data/models/dashboard_models.dart';
 import 'package:khidmah/data/models/opportunity_models.dart';
+import 'package:khidmah/features/schedule/widgets/my_shift_sheet.dart';
 import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
 class VolunteerHomePage extends ConsumerWidget {
@@ -19,6 +20,28 @@ class VolunteerHomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return const _HomeScaffold();
+  }
+}
+
+class _HomeScaffold extends ConsumerStatefulWidget {
+  const _HomeScaffold();
+
+  @override
+  ConsumerState<_HomeScaffold> createState() => _HomeScaffoldState();
+}
+
+class _HomeScaffoldState extends ConsumerState<_HomeScaffold> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final dashboard = ref.watch(dashboardProvider);
     final header = ref.watch(headerProfileProvider).valueOrNull;
     final bell = ref.watch(nonMessageNotificationsUnreadProvider);
@@ -38,21 +61,29 @@ class VolunteerHomePage extends ConsumerWidget {
             child: NfError(onRetry: () => ref.invalidate(dashboardProvider)),
           ),
         ),
-        data: (data) => RefreshIndicator(
-          color: KhidmahColors.night,
-          onRefresh: refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: kNfNavClearance),
-            children: [
-              _Hero(
-                data: data,
-                initial: header?['initial'] ?? 'U',
-                avatarUrl: header?['avatar_url'],
-                bellCount: bell,
-              ),
-              NfSheetTop(child: _Body(data: data)),
-            ],
+        data: (data) => NfScrollChrome(
+          controller: _scroll,
+          dark: true,
+          title: 'Home',
+          threshold: 120,
+          child: RefreshIndicator(
+            color: KhidmahColors.night,
+            edgeOffset: MediaQuery.paddingOf(context).top,
+            onRefresh: refresh,
+            child: ListView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.only(bottom: nfScrollBottom(context)),
+              children: [
+                _Hero(
+                  data: data,
+                  initial: header?['initial'] ?? 'U',
+                  avatarUrl: header?['avatar_url'],
+                  bellCount: bell,
+                ),
+                NfSheetTop(child: _Body(data: data)),
+              ],
+            ),
           ),
         ),
       ),
@@ -98,7 +129,7 @@ class _Hero extends StatelessWidget {
                 tooltip: 'Notifications',
                 dark: true,
                 badge: bellCount,
-                onTap: () => context.push('/notifications'),
+                onTap: () => context.push('/home/notifications'),
               ),
               const SizedBox(width: 10),
               Semantics(
@@ -117,7 +148,9 @@ class _Hero extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           Text(
-            first.isEmpty ? 'Salaam — you’ve earned' : 'Salaam, $first — you’ve earned',
+            first.isEmpty
+                ? 'Salaam — you’ve earned'
+                : 'Salaam, $first — you’ve earned',
             style: NfType.body(color: KhidmahColors.lavender, size: 16),
           ),
           const SizedBox(height: 4),
@@ -157,26 +190,39 @@ class _Hero extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
+                SizedBox(
+                  width: 112,
                   child: NfHeroCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.local_fire_department_rounded,
-                                size: 18, color: KhidmahColors.amber),
+                            const Icon(
+                              Icons.local_fire_department_rounded,
+                              size: 18,
+                              color: KhidmahColors.amber,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               '${data.currentStreak}',
-                              style: NfType.number(color: Colors.white, size: 21),
+                              style: NfType.number(
+                                color: Colors.white,
+                                size: 21,
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 3),
                         Text(
                           'WEEK STREAK',
-                          style: NfType.overline(color: KhidmahColors.lavender, size: 11),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: NfType.overline(
+                            color: KhidmahColors.lavender,
+                            size: 11,
+                          ),
                         ),
                       ],
                     ),
@@ -184,7 +230,6 @@ class _Hero extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  flex: 19,
                   child: NfHeroCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,7 +238,10 @@ class _Hero extends StatelessWidget {
                           'NEXT · LEVEL ${level + 1} ${volunteerLevelName(level + 1).toUpperCase()}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: NfType.overline(color: KhidmahColors.lavender, size: 11),
+                          style: NfType.overline(
+                            color: KhidmahColors.lavender,
+                            size: 11,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -248,13 +296,16 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
-    final upcoming = data.upcomingShifts
-        .where((s) => s.effectiveEnd.isAfter(now))
-        .toList()
-      ..sort((a, b) => a.effectiveStart.compareTo(b.effectiveStart));
+    final upcoming =
+        data.upcomingShifts.where((s) => s.effectiveEnd.isAfter(now)).toList()
+          ..sort((a, b) => a.effectiveStart.compareTo(b.effectiveStart));
     final next = upcoming.isEmpty ? null : upcoming.first;
     final callout = data.staffingCallout;
-    final picks = ref.watch(discoverProvider).valueOrNull?.items
+    final picks =
+        ref
+            .watch(discoverProvider)
+            .valueOrNull
+            ?.items
             .where((o) => !o.isSignedUp && !o.isPast && !o.isFull)
             .take(6)
             .toList() ??
@@ -274,7 +325,8 @@ class _Body extends ConsumerWidget {
             NfEmpty(
               icon: Icons.event_available_outlined,
               title: 'No shifts booked yet',
-              message: 'Find a shift that fits your week and it will show up here.',
+              message:
+                  'Find a shift that fits your week and it will show up here.',
               actionLabel: 'Find shifts',
               onAction: () => context.go('/discover'),
             )
@@ -285,7 +337,8 @@ class _Body extends ConsumerWidget {
             NfCard(
               dashed: true,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              onTap: () => context.push('/discover/${callout.opportunityId}'),
+              onTap: () =>
+                  context.push('/shift/${callout.opportunityId}?from=Home'),
               child: Row(
                 children: [
                   const NfIconTile(
@@ -305,15 +358,21 @@ class _Body extends ConsumerWidget {
                         const SizedBox(height: 2),
                         Text(
                           [
-                            DateFormat('EEE h a').format(callout.startTime.toLocal()),
-                            if ((callout.location ?? '').isNotEmpty) callout.location!,
+                            DateFormat(
+                              'EEE h a',
+                            ).format(callout.startTime.toLocal()),
+                            if ((callout.location ?? '').isNotEmpty)
+                              callout.location!,
                           ].join(' · '),
                           style: NfType.meta(),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: KhidmahColors.inkMuted),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: KhidmahColors.inkMuted,
+                  ),
                 ],
               ),
             ),
@@ -359,7 +418,7 @@ class _UpNextCard extends StatelessWidget {
 
     return NfCard(
       padding: EdgeInsets.zero,
-      onTap: () => context.push('/discover/${shift.opportunity.id}'),
+      onTap: () => showMyShiftSheet(context, shift),
       child: Column(
         children: [
           Padding(
@@ -372,7 +431,10 @@ class _UpNextCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(shift.opportunity.title, style: NfType.title(size: 16.5)),
+                      Text(
+                        shift.opportunity.title,
+                        style: NfType.title(size: 16.5),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         [
@@ -388,14 +450,20 @@ class _UpNextCard extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          NfTag(label: status.label, tone: _toneForStatus(status.label)),
+                          NfTag(
+                            label: status.label,
+                            tone: _toneForStatus(status.label),
+                          ),
                           NfPointsPill(points: pts),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: KhidmahColors.inkMuted),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: KhidmahColors.inkMuted,
+                ),
               ],
             ),
           ),
@@ -406,7 +474,11 @@ class _UpNextCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
               child: Row(
                 children: [
-                  const Icon(Icons.schedule_rounded, size: 17, color: KhidmahColors.onAmber),
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 17,
+                    color: KhidmahColors.onAmber,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     formatStartsInLabel(shift.effectiveStart),
@@ -427,7 +499,9 @@ class _UpNextCard extends StatelessWidget {
 
 KhidmahTone _toneForStatus(String label) {
   final l = label.toLowerCase();
-  if (l.contains('confirm') || l.contains('complete') || l.contains('checked')) {
+  if (l.contains('confirm') ||
+      l.contains('complete') ||
+      l.contains('checked')) {
     return KhidmahTone.green;
   }
   if (l.contains('pending') || l.contains('wait')) return KhidmahTone.amber;
@@ -440,13 +514,18 @@ class _PickCard extends StatelessWidget {
   final OpportunityItem item;
   final int index;
 
-  static const _tones = [KhidmahTone.blue, KhidmahTone.green, KhidmahTone.violet, KhidmahTone.rose];
+  static const _tones = [
+    KhidmahTone.blue,
+    KhidmahTone.green,
+    KhidmahTone.violet,
+    KhidmahTone.rose,
+  ];
 
   @override
   Widget build(BuildContext context) {
     final start = item.startTime.toLocal();
     return NfCard(
-      onTap: () => context.push('/discover/${item.id}'),
+      onTap: () => context.push('/shift/${item.id}?from=Home'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

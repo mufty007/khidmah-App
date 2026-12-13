@@ -30,15 +30,16 @@ final opportunitiesRepositoryProvider = Provider<OpportunitiesRepository>(
   ),
 );
 
-final discoverProvider = FutureProvider<({List<OpportunityItem> items, DiscoverStats stats})>(
-  (ref) => ref.watch(opportunitiesRepositoryProvider).fetchDiscover(),
-);
+final discoverProvider =
+    FutureProvider<({List<OpportunityItem> items, DiscoverStats stats})>(
+      (ref) => ref.watch(opportunitiesRepositoryProvider).fetchDiscover(),
+    );
 
 final opportunityDetailProvider =
     FutureProvider.family<OpportunityItem?, String>((ref, id) {
-  ref.watch(authStateProvider);
-  return ref.watch(opportunitiesRepositoryProvider).fetchById(id);
-});
+      ref.watch(authStateProvider);
+      return ref.watch(opportunitiesRepositoryProvider).fetchById(id);
+    });
 
 final shiftsRepositoryProvider = Provider<ShiftsRepository>((ref) {
   final repo = ShiftsRepository(
@@ -60,8 +61,7 @@ final hoursProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
   return ref.watch(shiftsRepositoryProvider).fetchHoursRows();
 });
 
-final availabilityProvider =
-    FutureProvider<Map<String, dynamic>?>((ref) {
+final availabilityProvider = FutureProvider<Map<String, dynamic>?>((ref) {
   return ref.watch(shiftsRepositoryProvider).fetchAvailability();
 });
 
@@ -77,27 +77,26 @@ final profileDataProvider = FutureProvider<ProfileData>((ref) {
   return ref.watch(profileRepositoryProvider).fetchProfile();
 });
 
-final organizationsProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) {
+final organizationsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
   return ref.watch(profileRepositoryProvider).fetchOrganizations();
 });
 
 final organizationMembershipsProvider =
     FutureProvider<List<OrganizationMembership>>((ref) {
-  return ref.watch(profileRepositoryProvider).fetchOrganizationMemberships();
+      return ref
+          .watch(profileRepositoryProvider)
+          .fetchOrganizationMemberships();
+    });
+
+final notificationsRepositoryProvider = Provider<NotificationsRepository>((
+  ref,
+) {
+  final repo = NotificationsRepository(ref.watch(supabaseClientProvider));
+  ref.onDispose(repo.dispose);
+  return repo;
 });
 
-final notificationsRepositoryProvider = Provider<NotificationsRepository>(
-  (ref) {
-    final repo =
-        NotificationsRepository(ref.watch(supabaseClientProvider));
-    ref.onDispose(repo.dispose);
-    return repo;
-  },
-);
-
-final notificationsProvider =
-    FutureProvider<List<AppNotification>>((ref) {
+final notificationsProvider = FutureProvider<List<AppNotification>>((ref) {
   final repo = ref.watch(notificationsRepositoryProvider);
   repo.subscribe(() => ref.invalidateSelf());
   return repo.fetch();
@@ -109,8 +108,7 @@ final notificationsUnreadProvider = Provider<int>((ref) {
     data: (list) => list
         .where(
           (n) =>
-              !n.isRead &&
-              DateTime.now().difference(n.createdAt).inDays <= 14,
+              !n.isRead && DateTime.now().difference(n.createdAt).inDays <= 14,
         )
         .length,
     orElse: () => 0,
@@ -139,8 +137,7 @@ final messagesRepositoryProvider = Provider<MessagesRepository>((ref) {
   return repo;
 });
 
-final conversationsProvider =
-    FutureProvider<List<ConversationSummary>>((ref) {
+final conversationsProvider = FutureProvider<List<ConversationSummary>>((ref) {
   final repo = ref.watch(messagesRepositoryProvider);
   repo.subscribeInbox(() => ref.invalidateSelf());
   return repo.fetchConversations();
@@ -162,23 +159,19 @@ final inboxBadgeProvider = Provider<int>((ref) {
 /// True while the More menu bottom sheet is open (highlights nav item).
 final moreMenuOpenProvider = StateProvider<bool>((ref) => false);
 
-/// Schedule hub: 0 Shifts, 1 Hours, 2 Availability, 3 Calendar, 4 Events.
-final scheduleHubTabProvider = StateProvider<int>((ref) => 0);
-
 /// Growth hub tab selection (Goals, Leaderboard, Rewards, etc.).
-final growthHubTabProvider =
-    StateProvider<GrowthHubTab>((ref) => GrowthHubTab.points);
-
-/// Shifts sub-filter: 0 All, 1 This week, 2 Upcoming, 3 Past.
-final scheduleShiftFilterProvider = StateProvider<int>((ref) => 0);
+final growthHubTabProvider = StateProvider<GrowthHubTab>(
+  (ref) => GrowthHubTab.points,
+);
 
 /// Discover list filter: 0 Available, 1 Signed Up, 2 All, 3 Past.
 final discoverFilterProvider = StateProvider<int>((ref) => 0);
 
 enum DiscoverChip { all, thisWeek, withTeam, kitchen, events }
 
-final discoverChipFilterProvider =
-    StateProvider<DiscoverChip>((ref) => DiscoverChip.all);
+final discoverChipFilterProvider = StateProvider<DiscoverChip>(
+  (ref) => DiscoverChip.all,
+);
 
 final discoverGenderFilterProvider = StateProvider<String>((ref) => 'all');
 
@@ -189,11 +182,19 @@ final discoverAgeFilterProvider = StateProvider<String>((ref) => 'all');
 
 final discoverUrgentOnlyProvider = StateProvider<bool>((ref) => false);
 
-final messageableUsersProvider =
-    FutureProvider<List<MessageableUser>>((ref) {
+final messageableUsersProvider = FutureProvider<List<MessageableUser>>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(messagesRepositoryProvider).fetchMessageableUsers();
 });
+
+/// Who to message about an organization's shifts (coordinator first).
+final organizationContactProvider =
+    FutureProvider.family<(MessageableUser, String)?, String>((ref, orgId) {
+      ref.watch(authStateProvider);
+      return ref
+          .watch(messagesRepositoryProvider)
+          .fetchOrganizationContact(orgId);
+    });
 
 final growthRepositoryProvider = Provider<GrowthRepository>(
   (ref) => GrowthRepository(
@@ -218,20 +219,30 @@ final pointsProvider = FutureProvider<PointsData>((ref) {
   return ref.watch(growthRepositoryProvider).fetchPoints();
 });
 
-final certificatesProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) {
+final certificatesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
   return ref.watch(growthRepositoryProvider).fetchCertificates();
-});
-
-final leaderboardProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) {
-  return ref.watch(growthRepositoryProvider).fetchLeaderboard();
 });
 
 final leaderboardOrgFilterProvider = StateProvider<String?>((ref) => null);
 
-final leaderboardPeriodProvider =
-    StateProvider<LeaderboardPeriod>((ref) => LeaderboardPeriod.thisMonth);
+final leaderboardProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
+  final orgId = ref.watch(leaderboardOrgFilterProvider);
+  return ref
+      .watch(growthRepositoryProvider)
+      .fetchLeaderboard(organizationId: orgId);
+});
+
+final teammatesProvider = FutureProvider<List<Teammate>>((ref) {
+  return ref.watch(growthRepositoryProvider).fetchTeammates();
+});
+
+final kudosGivenCountProvider = FutureProvider<int?>((ref) {
+  return ref.watch(growthRepositoryProvider).fetchKudosGivenCount();
+});
+
+final leaderboardPeriodProvider = StateProvider<LeaderboardPeriod>(
+  (ref) => LeaderboardPeriod.thisMonth,
+);
 
 final eventsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
   return ref.watch(shiftsRepositoryProvider).fetchEvents();

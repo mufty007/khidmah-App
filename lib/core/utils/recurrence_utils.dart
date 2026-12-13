@@ -52,7 +52,8 @@ List<DateTime> generateOccurrences(
 
   final seriesEndStr = pattern.endDate;
   final callerEndStr = _toLocalDateString(endDate);
-  final effectiveEndStr = seriesEndStr != null && seriesEndStr.compareTo(callerEndStr) < 0
+  final effectiveEndStr =
+      seriesEndStr != null && seriesEndStr.compareTo(callerEndStr) < 0
       ? seriesEndStr
       : callerEndStr;
 

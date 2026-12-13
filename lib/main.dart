@@ -36,9 +36,5 @@ Future<void> main() async {
     ),
   );
 
-  runApp(
-    const ProviderScope(
-      child: KhidmahApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: KhidmahApp()));
 }

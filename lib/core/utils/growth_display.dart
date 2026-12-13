@@ -8,19 +8,19 @@ enum LeaderboardPeriod { thisMonth, allTime, teams }
 
 extension RewardCategoryLabel on RewardCategory {
   String get label => switch (this) {
-        RewardCategory.all => 'All',
-        RewardCategory.vouchers => 'Vouchers',
-        RewardCategory.gear => 'Gear',
-        RewardCategory.donate => 'Donate',
-      };
+    RewardCategory.all => 'All',
+    RewardCategory.vouchers => 'Vouchers',
+    RewardCategory.gear => 'Gear',
+    RewardCategory.donate => 'Donate',
+  };
 }
 
 extension LeaderboardPeriodLabel on LeaderboardPeriod {
   String get label => switch (this) {
-        LeaderboardPeriod.thisMonth => 'This month',
-        LeaderboardPeriod.allTime => 'All time',
-        LeaderboardPeriod.teams => 'Teams',
-      };
+    LeaderboardPeriod.thisMonth => 'This month',
+    LeaderboardPeriod.allTime => 'All time',
+    LeaderboardPeriod.teams => 'Teams',
+  };
 }
 
 RewardCategory rewardCategoryForItem(Map<String, dynamic> item) {
@@ -57,39 +57,39 @@ const kDemoRewardKey = 'is_demo';
 
 /// Mockup-aligned sample catalog for empty/error states during development.
 List<Map<String, dynamic>> demoRewardsCatalog() => [
-      {
-        'id': 'demo-eid-voucher',
-        'name': 'Eid Bazaar Meal Voucher',
-        'points_required': 800,
-        'category': 'voucher',
-        'organizations': {'name': 'Masjid An-Noor'},
-        kDemoRewardKey: true,
-      },
-      {
-        'id': 'demo-hoodie',
-        'name': 'Khidmah Store Hoodie',
-        'points_required': 5000,
-        'category': 'gear',
-        'organizations': {'name': 'Khidmah Store'},
-        kDemoRewardKey: true,
-      },
-      {
-        'id': 'demo-iftar',
-        'name': 'Sponsor an Iftar Box',
-        'points_required': 600,
-        'category': 'donate',
-        'organizations': {'name': 'Outreach · donate your pts'},
-        kDemoRewardKey: true,
-      },
-      {
-        'id': 'demo-umrah',
-        'name': 'Umrah Fund Raffle Entry',
-        'points_required': 5000,
-        'category': 'donate',
-        'organizations': {'name': 'Umrah Fund'},
-        kDemoRewardKey: true,
-      },
-    ];
+  {
+    'id': 'demo-eid-voucher',
+    'name': 'Eid Bazaar Meal Voucher',
+    'points_required': 800,
+    'category': 'voucher',
+    'organizations': {'name': 'Masjid An-Noor'},
+    kDemoRewardKey: true,
+  },
+  {
+    'id': 'demo-hoodie',
+    'name': 'Khidmah Store Hoodie',
+    'points_required': 5000,
+    'category': 'gear',
+    'organizations': {'name': 'Khidmah Store'},
+    kDemoRewardKey: true,
+  },
+  {
+    'id': 'demo-iftar',
+    'name': 'Sponsor an Iftar Box',
+    'points_required': 600,
+    'category': 'donate',
+    'organizations': {'name': 'Outreach · donate your pts'},
+    kDemoRewardKey: true,
+  },
+  {
+    'id': 'demo-umrah',
+    'name': 'Umrah Fund Raffle Entry',
+    'points_required': 5000,
+    'category': 'donate',
+    'organizations': {'name': 'Umrah Fund'},
+    kDemoRewardKey: true,
+  },
+];
 
 bool isDemoReward(Map<String, dynamic> item) => item[kDemoRewardKey] == true;
 

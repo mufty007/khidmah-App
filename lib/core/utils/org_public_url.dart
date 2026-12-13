@@ -1,14 +1,10 @@
-
 /// Production web app base URL for org public pages (`/org/:slug`).
 const String kWebAppBaseUrl = String.fromEnvironment(
   'WEB_APP_URL',
   defaultValue: 'https://khidmahapp.com',
 );
 
-String? organizationPublicPageUrl({
-  String? slug,
-  String? publicUrl,
-}) {
+String? organizationPublicPageUrl({String? slug, String? publicUrl}) {
   if (publicUrl != null && publicUrl.trim().isNotEmpty) {
     final t = publicUrl.trim();
     if (t.startsWith('http://') || t.startsWith('https://')) return t;

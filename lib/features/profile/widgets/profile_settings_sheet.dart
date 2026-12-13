@@ -14,6 +14,7 @@ Future<void> showProfileSettingsSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(
@@ -64,12 +65,7 @@ class _ProfileSettingsSheetBodyState
   String? _language;
   Map<String, dynamic> _notifPrefs = {};
 
-  static const _tabs = [
-    'Personal',
-    'Security',
-    'Skills',
-    'Emergency',
-  ];
+  static const _tabs = ['Personal', 'Security', 'Skills', 'Emergency'];
 
   @override
   void initState() {
@@ -124,29 +120,31 @@ class _ProfileSettingsSheetBodyState
     ref.invalidate(headerProfileProvider);
     if (mounted) {
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile saved')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profile saved')));
     }
   }
 
   Future<void> _changePassword() async {
     try {
-      await ref.read(profileRepositoryProvider).updatePassword(
+      await ref
+          .read(profileRepositoryProvider)
+          .updatePassword(
             email: widget.data.email,
             currentPassword: _currentPwCtrl.text,
             newPassword: _newPwCtrl.text,
           );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password updated')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Password updated')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
   }
@@ -199,114 +197,113 @@ class _ProfileSettingsSheetBodyState
             padding: const EdgeInsets.all(16),
             children: switch (_tab) {
               0 => [
-                  TextField(
-                    controller: _nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Full Name'),
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Full Name'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  initialValue: widget.data.email,
+                  enabled: false,
+                  decoration: const InputDecoration(labelText: 'Email'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _phoneCtrl,
+                  decoration: const InputDecoration(labelText: 'Phone'),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(16),
+                  dropdownColor: Colors.white,
+                  initialValue: _gender,
+                  decoration: const InputDecoration(labelText: 'Gender'),
+                  items: const [
+                    DropdownMenuItem(value: 'male', child: Text('Male')),
+                    DropdownMenuItem(value: 'female', child: Text('Female')),
+                    DropdownMenuItem(value: 'other', child: Text('Other')),
+                  ],
+                  onChanged: (v) => setState(() => _gender = v),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _dob ?? DateTime(2000),
+                      firstDate: DateTime(1920),
+                      lastDate: DateTime.now(),
+                    );
+                    if (picked != null) setState(() => _dob = picked);
+                  },
+                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                  label: Text(
+                    _dob == null
+                        ? 'Date of birth'
+                        : DateFormat.yMMMd().format(_dob!),
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: widget.data.email,
-                    enabled: false,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(16),
+                  dropdownColor: Colors.white,
+                  initialValue: _language,
+                  decoration: const InputDecoration(
+                    labelText: 'Preferred language',
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _phoneCtrl,
-                    decoration: const InputDecoration(labelText: 'Phone'),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: _gender,
-                    decoration: const InputDecoration(labelText: 'Gender'),
-                    items: const [
-                      DropdownMenuItem(value: 'male', child: Text('Male')),
-                      DropdownMenuItem(
-                        value: 'female',
-                        child: Text('Female'),
-                      ),
-                      DropdownMenuItem(value: 'other', child: Text('Other')),
-                    ],
-                    onChanged: (v) => setState(() => _gender = v),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _dob ?? DateTime(2000),
-                        firstDate: DateTime(1920),
-                        lastDate: DateTime.now(),
-                      );
-                      if (picked != null) setState(() => _dob = picked);
-                    },
-                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                    label: Text(
-                      _dob == null
-                          ? 'Date of birth'
-                          : DateFormat.yMMMd().format(_dob!),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: _language,
-                    decoration: const InputDecoration(
-                      labelText: 'Preferred language',
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'en', child: Text('English')),
-                      DropdownMenuItem(value: 'ar', child: Text('Arabic')),
-                      DropdownMenuItem(value: 'ur', child: Text('Urdu')),
-                    ],
-                    onChanged: (v) => setState(() => _language = v),
-                  ),
-                ],
+                  items: const [
+                    DropdownMenuItem(value: 'en', child: Text('English')),
+                    DropdownMenuItem(value: 'ar', child: Text('Arabic')),
+                    DropdownMenuItem(value: 'ur', child: Text('Urdu')),
+                  ],
+                  onChanged: (v) => setState(() => _language = v),
+                ),
+              ],
               1 => [
-                  TextField(
-                    controller: _currentPwCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Current password',
-                    ),
+                TextField(
+                  controller: _currentPwCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _newPwCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'New password',
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _changePassword,
-                    child: const Text('Update password'),
-                  ),
-                ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _newPwCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New password'),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _changePassword,
+                  child: const Text('Update password'),
+                ),
+              ],
               2 => [
-                  TextField(
-                    controller: _skillsCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Skills (comma-separated)',
-                      hintText: 'e.g. First Aid, Teaching, Arabic',
-                    ),
-                    maxLines: 3,
+                TextField(
+                  controller: _skillsCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Skills (comma-separated)',
+                    hintText: 'e.g. First Aid, Teaching, Arabic',
                   ),
-                ],
+                  maxLines: 3,
+                ),
+              ],
               _ => [
-                  TextField(
-                    controller: _emergencyNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Emergency contact name',
-                    ),
+                TextField(
+                  controller: _emergencyNameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Emergency contact name',
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _emergencyPhoneCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Emergency contact phone',
-                    ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _emergencyPhoneCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Emergency contact phone',
                   ),
-                ],
+                ),
+              ],
             },
           ),
         ),
@@ -322,6 +319,7 @@ Future<void> showNotificationPrefsSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(
@@ -348,8 +346,9 @@ class _NotificationPrefsSheetState
   @override
   void initState() {
     super.initState();
-    _notifPrefs =
-        Map<String, dynamic>.from(widget.data.notificationPreferences);
+    _notifPrefs = Map<String, dynamic>.from(
+      widget.data.notificationPreferences,
+    );
   }
 
   Future<void> _save() async {

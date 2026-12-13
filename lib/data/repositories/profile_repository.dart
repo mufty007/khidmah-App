@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:khidmah/core/utils/badge_tiers.dart';
 import 'package:khidmah/data/repositories/volunteer_identity_repository.dart';
@@ -152,11 +154,7 @@ class ProfileRepository {
     required List<String> languages,
   }) {
     final map = Map<String, dynamic>.from(prefs);
-    map['profile_meta'] = {
-      'bio': bio,
-      'city': city,
-      'languages': languages,
-    };
+    map['profile_meta'] = {'bio': bio, 'city': city, 'languages': languages};
     return map;
   }
 
@@ -223,22 +221,64 @@ class ProfileRepository {
       languages: data.languages,
     );
 
-    await _client.from('profiles').update({
-      'full_name': data.fullName,
-      'phone': data.phone,
-      'gender': data.gender,
-      'date_of_birth': data.dateOfBirth,
-      'preferred_language': data.language,
-      'emergency_contact_name': data.emergencyName,
-      'emergency_contact_phone': data.emergencyPhone,
-      'notification_preferences': prefs,
-    }).eq('id', data.profileId);
+    await _client
+        .from('profiles')
+        .update({
+          'full_name': data.fullName,
+          'phone': data.phone,
+          'gender': data.gender,
+          'date_of_birth': data.dateOfBirth,
+          'preferred_language': data.language,
+          'emergency_contact_name': data.emergencyName,
+          'emergency_contact_phone': data.emergencyPhone,
+          'notification_preferences': prefs,
+        })
+        .eq('id', data.profileId);
 
     if (data.volunteerProfileId != null) {
-      await _client.from('volunteer_profiles').update({
-        'skills': data.skills,
-      }).eq('id', data.volunteerProfileId!);
+      await _client
+          .from('volunteer_profiles')
+          .update({'skills': data.skills})
+          .eq('id', data.volunteerProfileId!);
     }
+  }
+
+  /// Uploads a new profile photo to the `avatars` bucket and stores its
+  /// public URL on the profile. Returns the URL.
+  Future<String> uploadAvatar({
+    required String profileId,
+    required List<int> bytes,
+    required String extension,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+    final ext = extension.toLowerCase().replaceAll('.', '');
+    final path =
+        '${user.id}/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _client.storage
+        .from('avatars')
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: FileOptions(
+            contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
+            upsert: true,
+          ),
+        );
+    final url = _client.storage.from('avatars').getPublicUrl(path);
+    await _client
+        .from('profiles')
+        .update({'avatar_url': url})
+        .eq('id', profileId);
+    return url;
+  }
+
+  /// Clears the profile photo.
+  Future<void> removeAvatar(String profileId) async {
+    await _client
+        .from('profiles')
+        .update({'avatar_url': null})
+        .eq('id', profileId);
   }
 
   Future<void> updatePassword({
@@ -267,9 +307,10 @@ class ProfileRepository {
     map['fcm_token'] = token;
     map['fcm_updated_at'] = DateTime.now().toUtc().toIso8601String();
 
-    await _client.from('profiles').update({
-      'notification_preferences': map,
-    }).eq('id', profileId);
+    await _client
+        .from('profiles')
+        .update({'notification_preferences': map})
+        .eq('id', profileId);
   }
 
   Future<List<Map<String, dynamic>>> fetchOrganizations() async {
@@ -353,8 +394,7 @@ class ProfileRepository {
       final deptName = dept?['name'] as String?;
       if (deptName != null) {
         deptCounts.putIfAbsent(orgId, () => {});
-        deptCounts[orgId]![deptName] =
-            (deptCounts[orgId]![deptName] ?? 0) + 1;
+        deptCounts[orgId]![deptName] = (deptCounts[orgId]![deptName] ?? 0) + 1;
       }
     }
 
@@ -370,9 +410,7 @@ class ProfileRepository {
     String roleLabelFor(String orgId) {
       final counts = deptCounts[orgId];
       if (counts == null || counts.isEmpty) return 'Member';
-      final top = counts.entries.reduce(
-        (a, b) => a.value >= b.value ? a : b,
-      );
+      final top = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
       return '${top.key} team regular';
     }
 

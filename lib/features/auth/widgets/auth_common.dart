@@ -11,7 +11,9 @@ class AuthOrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = dark ? Colors.white.withValues(alpha: .16) : KhidmahColors.line;
+    final line = dark
+        ? Colors.white.withValues(alpha: .16)
+        : KhidmahColors.line;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -90,7 +92,9 @@ class AuthMessage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              success ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+              success
+                  ? Icons.check_circle_rounded
+                  : Icons.error_outline_rounded,
               size: 18,
               color: fg,
             ),

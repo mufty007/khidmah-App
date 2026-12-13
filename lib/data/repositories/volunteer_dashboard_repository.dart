@@ -53,10 +53,8 @@ class VolunteerDashboardRepository {
     if (user == null) return defaultData;
 
     final metadata = user.userMetadata;
-    final firstName = (metadata?['full_name'] as String?)
-            ?.split(' ')
-            .firstOrNull ??
-        '';
+    final firstName =
+        (metadata?['full_name'] as String?)?.split(' ').firstOrNull ?? '';
     final userName = firstName.isNotEmpty ? firstName : '';
 
     final profileRes = await _client
@@ -131,28 +129,23 @@ class VolunteerDashboardRepository {
       }
     }
 
-    final upcomingAll = validSignups
-        .where(
-          (s) => s.effectiveEnd.isAfter(now) && s.status != 'cancelled',
-        )
-        .toList()
-      ..sort(
-        (a, b) => a.effectiveStart.compareTo(b.effectiveStart),
-      );
+    final upcomingAll =
+        validSignups
+            .where(
+              (s) => s.effectiveEnd.isAfter(now) && s.status != 'cancelled',
+            )
+            .toList()
+          ..sort((a, b) => a.effectiveStart.compareTo(b.effectiveStart));
 
     final completed = validSignups
-        .where(
-          (s) =>
-              s.effectiveEnd.isBefore(now) || s.status == 'completed',
-        )
+        .where((s) => s.effectiveEnd.isBefore(now) || s.status == 'completed')
         .length;
 
     final pendingApproval = validSignups
         .where((s) => s.hoursStatus == 'pending_approval')
         .length;
 
-    final staffingCallout =
-        await _fetchStaffingCallout(volunteerProfileId);
+    final staffingCallout = await _fetchStaffingCallout(volunteerProfileId);
 
     return DashboardData(
       upcomingShifts: upcomingAll.take(5).toList(),
@@ -175,7 +168,9 @@ class VolunteerDashboardRepository {
   ) async {
     final oppsRes = await _client
         .from('opportunities')
-        .select('id, title, location, start_time, end_time, volunteers_needed, urgency')
+        .select(
+          'id, title, location, start_time, end_time, volunteers_needed, urgency',
+        )
         .eq('status', 'published')
         .order('start_time');
 

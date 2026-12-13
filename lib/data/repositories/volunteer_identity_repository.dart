@@ -37,7 +37,8 @@ class VolunteerIdentityRepository {
       userId: user.id,
       profileId: profileId,
       volunteerProfileId: volProfile?['id'] as String?,
-      fullName: (profile['full_name'] as String?)?.trim() ??
+      fullName:
+          (profile['full_name'] as String?)?.trim() ??
           (user.userMetadata?['full_name'] as String?) ??
           '',
       email: (profile['email'] as String?) ?? user.email ?? '',

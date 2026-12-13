@@ -1,22 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:khidmah/core/providers/app_providers.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
+import 'package:khidmah/core/utils/badge_tiers.dart';
 import 'package:khidmah/data/models/dashboard_models.dart';
-import 'package:khidmah/core/theme/khidmah_typography.dart';
-import 'package:khidmah/features/shared/widgets/khidmah_empty_state.dart';
-import 'package:khidmah/features/shared/widgets/khidmah_section_header.dart';
-import 'package:khidmah/features/shared/widgets/khidmah_stat_card.dart';
-import 'package:khidmah/features/shared/widgets/khidmah_tab_pills.dart';
-import 'package:khidmah/features/schedule/schedule_grouping.dart';
+import 'package:khidmah/features/schedule/widgets/my_shift_sheet.dart';
 import 'package:khidmah/features/schedule/widgets/schedule_day_timeline.dart';
-import 'package:khidmah/features/schedule/widgets/schedule_filter_chips.dart';
-import 'package:khidmah/features/schedule/widgets/schedule_page_header.dart';
-import 'package:khidmah/features/schedule/widgets/schedule_section_card.dart';
-import 'package:table_calendar/table_calendar.dart';
+import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
+/// "My Schedule": week strip, booking stats, this week / coming up lists,
+/// a streak nudge and links to past shifts and community events.
 class ScheduleHubPage extends ConsumerStatefulWidget {
   const ScheduleHubPage({super.key});
 
@@ -25,656 +22,746 @@ class ScheduleHubPage extends ConsumerStatefulWidget {
 }
 
 class _ScheduleHubPageState extends ConsumerState<ScheduleHubPage> {
+  late DateTime _weekStart = startOfWeekSunday(DateTime.now());
+  DateTime? _selectedDay;
+  bool _showAllUpcoming = false;
+
+  DateTime get _weekEnd => _weekStart.add(const Duration(days: 7));
+
+  bool get _isCurrentWeek => _weekStart == startOfWeekSunday(DateTime.now());
+
+  void _moveWeek(int delta) {
+    setState(() {
+      _weekStart = _weekStart.add(Duration(days: 7 * delta));
+      _selectedDay = null;
+    });
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(shiftsProvider);
+    ref.invalidate(eventsProvider);
+    await ref.read(dashboardProvider.notifier).refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hubTab = ref.watch(scheduleHubTabProvider);
+    final shiftsAsync = ref.watch(shiftsProvider);
+    final dashboard = ref.watch(dashboardProvider).valueOrNull;
+    final events = ref.watch(eventsProvider).valueOrNull ?? const [];
 
-    if (hubTab == 0) {
-      return ColoredBox(
-        color: KhidmahColors.pageBackground,
-        child: _ScheduleListView(
-        onAvailabilityTap: () => context.push('/profile/availability'),
-        onMenuSelected: (value) {
-          final tab = switch (value) {
-            'hours' => 1,
-            'calendar' => 2,
-            'events' => 3,
-            _ => 0,
-          };
-          ref.read(scheduleHubTabProvider.notifier).state = tab;
-        },
-        ),
-      );
-    }
+    final availability = _AvailabilityPill(
+      onTap: () => context.push('/schedule/availability'),
+    );
 
-    final title = switch (hubTab) {
-      1 => 'Hours',
-      2 => 'Calendar',
-      _ => 'Events',
-    };
-
-    return ColoredBox(
-      color: KhidmahColors.pageBackground,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
-            child: ScheduleSubViewHeader(
-              title: title,
-              onBack: () => ref.read(scheduleHubTabProvider.notifier).state = 0,
-            ),
-          ),
-          Expanded(
-            child: switch (hubTab) {
-              1 => const _HoursTab(),
-              2 => const _CalendarTab(),
-              _ => const _EventsTab(),
-            },
+    return NfPage(
+      title: 'My Schedule',
+      titleTrailing: availability,
+      inShell: true,
+      onRefresh: _refresh,
+      children: shiftsAsync.when(
+        loading: () => const [SizedBox(height: 120), NfLoading()],
+        error: (e, _) => [
+          const SizedBox(height: 40),
+          NfEmpty(
+            icon: Icons.cloud_off_rounded,
+            title: 'Couldn’t load your schedule',
+            message: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(shiftsProvider),
           ),
         ],
+        data: (all) => _content(context, all, dashboard, events.length),
+      ),
+    );
+  }
+
+  List<Widget> _content(
+    BuildContext context,
+    List<UpcomingShift> all,
+    DashboardData? dashboard,
+    int eventCount,
+  ) {
+    final now = DateTime.now();
+    final active = all.where((s) => s.status != 'cancelled').toList()
+      ..sort((a, b) => a.effectiveStart.compareTo(b.effectiveStart));
+    final upcoming = active
+        .where((s) => s.effectiveEnd.isAfter(now) && s.status != 'completed')
+        .toList();
+    final completedCount = active
+        .where((s) => s.status == 'completed' || (s.hoursLogged ?? 0) > 0)
+        .length;
+
+    final weekShifts = active
+        .where(
+          (s) =>
+              !s.effectiveStart.isBefore(_weekStart) &&
+              s.effectiveStart.isBefore(_weekEnd),
+        )
+        .toList();
+    final daysWithShifts = {
+      for (final s in weekShifts) dateOnly(s.effectiveStart),
+    };
+    final shownWeek = _selectedDay == null
+        ? weekShifts
+        : weekShifts
+              .where((s) => dateOnly(s.effectiveStart) == _selectedDay)
+              .toList();
+    final later = upcoming
+        .where((s) => !s.effectiveStart.isBefore(_weekEnd))
+        .toList();
+
+    final bookedHours = upcoming.fold<double>(
+      0,
+      (sum, s) => sum + shiftDurationHours(s),
+    );
+    final pointsAhead = upcoming.fold<int>(
+      0,
+      (sum, s) => sum + estimateShiftPoints(s),
+    );
+
+    final weekTitle = _selectedDay != null
+        ? DateFormat('EEE, d MMMM').format(_selectedDay!)
+        : _isCurrentWeek
+        ? 'This week'
+        : 'Week of ${DateFormat('d MMM').format(_weekStart)}';
+
+    final visibleLater = _showAllUpcoming ? later : later.take(6).toList();
+
+    return [
+      const SizedBox(height: 16),
+      _WeekStrip(
+        weekStart: _weekStart,
+        selected: _selectedDay,
+        daysWithShifts: daysWithShifts,
+        onPrev: () => _moveWeek(-1),
+        onNext: () => _moveWeek(1),
+        onDay: (d) =>
+            setState(() => _selectedDay = _selectedDay == d ? null : d),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: _StatBox(
+              value: '${upcoming.length}',
+              label: upcoming.length == 1 ? 'shift booked' : 'shifts booked',
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _StatBox(
+              value: '${_hours(bookedHours)}h',
+              label: 'time to serve',
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _StatBox(
+              value: '+${nfNumber(pointsAhead)}',
+              label: 'pts ahead',
+            ),
+          ),
+        ],
+      ),
+      NfSectionHeader(
+        title: weekTitle,
+        padding: const EdgeInsets.only(top: 22, bottom: 12),
+        actionLabel: _selectedDay != null ? 'Whole week' : null,
+        onAction: _selectedDay != null
+            ? () => setState(() => _selectedDay = null)
+            : null,
+      ),
+      if (shownWeek.isEmpty)
+        _EmptyWeek(
+          message: _selectedDay != null
+              ? 'Nothing booked on this day.'
+              : _weekEnd.isBefore(now)
+              ? 'You didn’t serve this week.'
+              : 'Nothing booked this week yet.',
+          showFind: !_weekEnd.isBefore(now),
+        )
+      else
+        NfListCard(
+          children: [
+            for (final s in shownWeek)
+              _ShiftRow(shift: s, onTap: () => showMyShiftSheet(context, s)),
+          ],
+        ),
+      if (later.isNotEmpty) ...[
+        NfSectionHeader(
+          title: 'Coming up',
+          padding: const EdgeInsets.only(top: 20, bottom: 12),
+          actionLabel: later.length > 6
+              ? (_showAllUpcoming ? 'Show less' : 'All ${later.length}')
+              : null,
+          onAction: later.length > 6
+              ? () => setState(() => _showAllUpcoming = !_showAllUpcoming)
+              : null,
+        ),
+        NfListCard(
+          children: [
+            for (final s in visibleLater)
+              _ShiftRow(shift: s, onTap: () => showMyShiftSheet(context, s)),
+          ],
+        ),
+      ],
+      const SizedBox(height: 16),
+      _StreakNudge(
+        upcoming: upcoming,
+        streak: dashboard?.currentStreak ?? 0,
+        points: dashboard?.rewardPoints ?? 0,
+      ),
+      const SizedBox(height: 12),
+      _LinkTile(
+        icon: Icons.history_rounded,
+        label: completedCount == 1
+            ? 'Past shifts · 1 completed'
+            : 'Past shifts · $completedCount completed',
+        onTap: () => context.push('/schedule/past'),
+      ),
+      if (eventCount > 0) ...[
+        const SizedBox(height: 10),
+        _LinkTile(
+          icon: Icons.celebration_outlined,
+          label: eventCount == 1
+              ? 'Community events · 1 upcoming'
+              : 'Community events · $eventCount upcoming',
+          onTap: () => context.push('/schedule/events'),
+        ),
+      ],
+    ];
+  }
+
+  static String _hours(double h) {
+    final r = (h * 10).round() / 10;
+    return r == r.roundToDouble() ? '${r.toInt()}' : '$r';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// Pieces
+// ════════════════════════════════════════════════════════════════════════
+
+class _AvailabilityPill extends StatelessWidget {
+  const _AvailabilityPill({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const StadiumBorder(side: BorderSide(color: KhidmahColors.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.event_available_rounded,
+                  size: 17,
+                  color: KhidmahColors.violet,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Availability',
+                  style: GoogleFonts.outfit(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: KhidmahColors.violet,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-void _showShiftDetail(
-  BuildContext context,
-  WidgetRef ref,
-  UpcomingShift shift,
-  String? volunteerProfileId,
-) {
-  final reasonCtrl = TextEditingController();
-  final hoursCtrl = TextEditingController(
-    text: shift.hoursLogged?.toString() ?? '',
-  );
-  final checkedIn = shift.checkedInAt != null;
-  final canCheckOut = checkedIn && shift.hoursLogged == null;
-  final isPastShift = shift.effectiveEnd.isBefore(DateTime.now());
-
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(ctx).bottom,
-        left: 20,
-        right: 20,
-        top: 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(shift.opportunity.title, style: KhidmahTypography.display()),
-          const SizedBox(height: 8),
-          Text(
-            DateFormat('EEE, MMM d · h:mm a').format(shift.effectiveStart),
-            style: KhidmahTypography.subtitle(),
-          ),
-          if (shift.opportunity.location != null) ...[
-            const SizedBox(height: 8),
-            Text(shift.opportunity.location!, style: KhidmahTypography.body()),
-          ],
-          if (checkedIn) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Checked in ${DateFormat('h:mm a').format(shift.checkedInAt!)}',
-              style: KhidmahTypography.label(color: KhidmahColors.emerald),
-            ),
-          ],
-          const SizedBox(height: 16),
-          if (isPastShift)
-            Text(
-              'This shift has ended. Check-in and check-out are closed.',
-              style: KhidmahTypography.body(color: KhidmahColors.muted),
-            ),
-          if (!checkedIn && !isPastShift)
-            FilledButton.icon(
-              onPressed: () async {
-                await ref.read(shiftsRepositoryProvider).checkIn(shift.id);
-                ref.invalidate(shiftsProvider);
-                ref.invalidate(hoursProvider);
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              icon: const Icon(Icons.login, size: 18),
-              label: const Text('Check in'),
-            ),
-          if (canCheckOut && !isPastShift) ...[
-            TextField(
-              controller: hoursCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Hours worked',
-                hintText: 'e.g. 2.5',
-              ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: () async {
-                final hours = double.tryParse(hoursCtrl.text.trim());
-                if (hours == null || hours <= 0) return;
-                await ref
-                    .read(shiftsRepositoryProvider)
-                    .checkOut(shift.id, hours);
-                ref.invalidate(shiftsProvider);
-                ref.invalidate(hoursProvider);
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              icon: const Icon(Icons.logout, size: 18),
-              label: const Text('Check out'),
-            ),
-            const SizedBox(height: 12),
-          ],
-          TextField(
-            controller: reasonCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Reason (optional for cancel)',
-            ),
-            maxLines: 2,
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: volunteerProfileId == null
-                ? null
-                : () async {
-                    await ref.read(shiftsRepositoryProvider).requestLeave(
-                          signupId: shift.id,
-                          volunteerProfileId: volunteerProfileId,
-                          reason: reasonCtrl.text.trim().isEmpty
-                              ? 'Volunteer requested cancellation'
-                              : reasonCtrl.text.trim(),
-                        );
-                    ref.invalidate(shiftsProvider);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-            child: const Text('Request to cancel shift'),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ScheduleListView extends ConsumerWidget {
-  const _ScheduleListView({
-    required this.onAvailabilityTap,
-    required this.onMenuSelected,
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({
+    required this.weekStart,
+    required this.selected,
+    required this.daysWithShifts,
+    required this.onPrev,
+    required this.onNext,
+    required this.onDay,
   });
 
-  final VoidCallback onAvailabilityTap;
-  final ValueChanged<String> onMenuSelected;
+  final DateTime weekStart;
+  final DateTime? selected;
+  final Set<DateTime> daysWithShifts;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+  final ValueChanged<DateTime> onDay;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final shifts = ref.watch(shiftsProvider);
-    final filter = ref.watch(scheduleShiftFilterProvider);
-    final identity = ref.watch(volunteerIdentityProvider);
+  static const _letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-    return shifts.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: KhidmahColors.primary),
-      ),
-      error: (e, _) => Center(child: Text('$e')),
-      data: (all) {
-        final groups = groupScheduleShifts(all);
-        final showThisWeek = filter == 0 || filter == 1;
-        final showUpcoming = filter == 0 || filter == 2;
-        final showPast = filter == 0 || filter == 3;
-
-        final visibleThisWeek =
-            showThisWeek ? groups.thisWeek : <UpcomingShift>[];
-        final visibleUpcoming =
-            showUpcoming ? groups.upcoming : <UpcomingShift>[];
-        final visiblePast = showPast ? groups.past : <UpcomingShift>[];
-        final allEmpty = visibleThisWeek.isEmpty &&
-            visibleUpcoming.isEmpty &&
-            visiblePast.isEmpty;
-
-        void onShiftTap(UpcomingShift shift) => _showShiftDetail(
-              context,
-              ref,
-              shift,
-              identity.value?.volunteerProfileId,
-            );
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: SchedulePageHeader(
-                onAvailabilityTap: onAvailabilityTap,
-                onMenuSelected: onMenuSelected,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: ScheduleFilterChips(
-                selectedIndex: filter,
-                onSelected: (i) =>
-                    ref.read(scheduleShiftFilterProvider.notifier).state = i,
-              ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                color: KhidmahColors.primary,
-                onRefresh: () async => ref.invalidate(shiftsProvider),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                  children: [
-                    if (allEmpty)
-                      KhidmahEmptyState(
-                        icon: Icons.calendar_month_outlined,
-                        title: filter == 0
-                            ? 'Nothing on your schedule'
-                            : 'No shifts found',
-                        subtitle:
-                            'Visit Find Opportunities to sign up for shifts.',
-                        actionLabel: 'Find shifts',
-                        onAction: () => context.go('/discover'),
-                      )
-                    else ...[
-                      if (showThisWeek)
-                        ScheduleSectionCard(
-                          title: 'This week',
-                          shifts: visibleThisWeek,
-                          isPast: false,
-                          onShiftTap: onShiftTap,
-                        ),
-                      if (showUpcoming)
-                        ScheduleSectionCard(
-                          title: 'Upcoming',
-                          shifts: visibleUpcoming,
-                          isPast: false,
-                          onShiftTap: onShiftTap,
-                        ),
-                      if (showPast)
-                        ScheduleSectionCard(
-                          title: 'Past',
-                          shifts: visiblePast,
-                          isPast: true,
-                          onShiftTap: onShiftTap,
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _HoursTab extends ConsumerStatefulWidget {
-  const _HoursTab();
-
-  @override
-  ConsumerState<_HoursTab> createState() => _HoursTabState();
-}
-
-class _HoursTabState extends ConsumerState<_HoursTab> {
-  int _period = 0;
-
-  List<Map<String, dynamic>> _filterRows(List<Map<String, dynamic>> rows) {
-    if (_period == 0) return rows;
-    final now = DateTime.now();
-    final cutoff = _period == 1
-        ? DateTime(now.year, now.month)
-        : startOfWeekSunday(now);
-    return rows.where((r) {
-      final raw = r['occurrence_start_time'] as String?;
-      if (raw == null) return true;
-      return !DateTime.parse(raw).isBefore(cutoff);
-    }).toList();
+  String get _label {
+    final end = weekStart.add(const Duration(days: 6));
+    if (end.month == weekStart.month) {
+      return DateFormat('MMMM y').format(weekStart);
+    }
+    if (end.year == weekStart.year) {
+      return '${DateFormat('MMM').format(weekStart)} – '
+          '${DateFormat('MMM y').format(end)}';
+    }
+    return '${DateFormat('MMM y').format(weekStart)} – '
+        '${DateFormat('MMM y').format(end)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final hours = ref.watch(hoursProvider);
-    final totalHours = ref.watch(volunteerIdentityProvider).value?.totalHours ?? 0;
+    final today = dateOnly(DateTime.now());
+    final days = weekDaysFromSunday(weekStart);
 
-    return hours.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: KhidmahColors.primary),
-      ),
-      error: (e, _) => Center(child: Text('$e')),
-      data: (rows) {
-        final filtered = _filterRows(rows);
-        final approved =
-            filtered.where((r) => r['hours_status'] == 'approved').length;
-        final totalLogged = filtered.fold<double>(
-          0,
-          (s, r) => s + ((r['hours_logged'] as num?)?.toDouble() ?? 0),
-        );
-        final avg =
-            filtered.isEmpty ? 0.0 : totalLogged / filtered.length;
-
-        if (rows.isEmpty) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: const [
-              KhidmahSectionHeader(
-                title: 'Hours History',
-                subtitle:
-                    'Track your volunteer hours and impact • Updates in real-time.',
+    return NfCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  _label,
+                  style: GoogleFonts.outfit(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: KhidmahColors.ink,
+                  ),
+                ),
               ),
-              SizedBox(height: 24),
-              KhidmahEmptyState(
-                icon: Icons.schedule,
-                title: 'No hours logged yet',
-                subtitle: 'Completed shifts with check-in will appear here.',
+              _ArrowButton(
+                icon: Icons.chevron_left_rounded,
+                tooltip: 'Previous week',
+                onTap: onPrev,
+              ),
+              const SizedBox(width: 6),
+              _ArrowButton(
+                icon: Icons.chevron_right_rounded,
+                tooltip: 'Next week',
+                onTap: onNext,
               ),
             ],
-          );
-        }
-
-        return RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(hoursProvider);
-            ref.invalidate(volunteerIdentityProvider);
-          },
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+          ),
+          const SizedBox(height: 8),
+          Row(
             children: [
-              const KhidmahSectionHeader(
-                title: 'Hours History',
-                subtitle:
-                    'Track your volunteer hours and impact • Updates in real-time.',
-              ),
-              const SizedBox(height: 12),
-              KhidmahTabPills(
-                tabs: const ['All', 'This month', 'This week'],
-                selectedIndex: _period,
-                onSelected: (i) => setState(() => _period = i),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => context.go('/profile/growth?tab=certificates'),
-                icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-                label: const Text('Request certificate'),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  KhidmahStatCard(
-                    icon: Icons.schedule,
-                    value: '${totalHours.toStringAsFixed(1)}h',
-                    label: 'HOURS',
-                    iconColor: KhidmahColors.primary,
-                    valueColor: KhidmahColors.primary,
-                    backgroundColor:
-                        KhidmahColors.primary.withValues(alpha: 0.1),
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: _DayCell(
+                    letter: _letters[i],
+                    date: days[i],
+                    isToday: days[i] == today,
+                    isSelected: selected == days[i],
+                    hasShift: daysWithShifts.contains(days[i]),
+                    onTap: () => onDay(days[i]),
                   ),
-                  const SizedBox(width: 8),
-                  KhidmahStatCard(
-                    icon: Icons.calendar_month_outlined,
-                    value: '$approved',
-                    label: 'SHIFTS',
-                    iconColor: KhidmahColors.emeraldLight,
-                    valueColor: KhidmahColors.emerald,
-                    backgroundColor:
-                        KhidmahColors.emerald.withValues(alpha: 0.1),
-                  ),
-                  const SizedBox(width: 8),
-                  KhidmahStatCard(
-                    icon: Icons.trending_up,
-                    value: '${avg.toStringAsFixed(1)}h',
-                    label: 'AVG/SHIFT',
-                    iconColor: KhidmahColors.amber,
-                    valueColor: KhidmahColors.amber,
-                    backgroundColor: KhidmahColors.amber.withValues(alpha: 0.12),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Shift History',
-                style: KhidmahTypography.title(),
-              ),
-              Text(
-                '${filtered.length} shifts in selected period',
-                style: KhidmahTypography.subtitle(),
-              ),
-              const SizedBox(height: 12),
-              if (filtered.isEmpty)
-                const KhidmahEmptyState(
-                  icon: Icons.filter_list,
-                  title: 'No shifts in this period',
-                  subtitle: 'Try a different date filter.',
-                )
-              else
-              ...filtered.map((r) {
-                final opp = r['opportunity'] as Map<String, dynamic>?;
-                final orgs = opp?['organizations'] as Map<String, dynamic>?;
-                final title = opp?['title'] as String? ?? 'Shift';
-                final status = r['hours_status'] as String? ?? 'pending';
-                final logged = (r['hours_logged'] as num?)?.toDouble() ?? 0;
-                final startRaw = r['occurrence_start_time'] as String?;
-                final date = startRaw != null
-                    ? DateFormat('MMM d, y').format(DateTime.parse(startRaw))
-                    : '';
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: KhidmahTypography.title(),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: KhidmahColors.scaffold,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${logged.toStringAsFixed(2)}h',
-                                style: KhidmahTypography.label(
-                                  color: KhidmahColors.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            const Icon(Icons.business_outlined,
-                                size: 14, color: KhidmahColors.muted),
-                            const SizedBox(width: 4),
-                            Text(
-                              orgs?['name'] as String? ?? 'Organization',
-                              style: KhidmahTypography.body(
-                                color: KhidmahColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (date.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(date, style: KhidmahTypography.body()),
-                        ],
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: status == 'approved'
-                                  ? KhidmahColors.emerald.withValues(alpha: 0.12)
-                                  : KhidmahColors.amber.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  status == 'approved'
-                                      ? Icons.check_circle_outline
-                                      : Icons.pending_outlined,
-                                  size: 14,
-                                  color: status == 'approved'
-                                      ? KhidmahColors.emerald
-                                      : KhidmahColors.amber,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  status == 'approved' ? 'Approved' : status,
-                                  style: KhidmahTypography.chip(
-                                    color: status == 'approved'
-                                        ? KhidmahColors.emerald
-                                        : KhidmahColors.amber,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+class _ArrowButton extends StatelessWidget {
+  const _ArrowButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(side: BorderSide(color: KhidmahColors.line)),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 22, color: KhidmahColors.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.letter,
+    required this.date,
+    required this.isToday,
+    required this.isSelected,
+    required this.hasShift,
+    required this.onTap,
+  });
+
+  final String letter;
+  final DateTime date;
+  final bool isToday;
+  final bool isSelected;
+  final bool hasShift;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bg;
+    final Color fg;
+    final Border? border;
+    if (isToday) {
+      bg = KhidmahColors.night;
+      fg = Colors.white;
+      border = isSelected
+          ? Border.all(color: KhidmahColors.amber, width: 2)
+          : null;
+    } else if (isSelected) {
+      bg = KhidmahColors.violetSoft;
+      fg = KhidmahColors.violet;
+      border = Border.all(color: KhidmahColors.violet, width: 1.5);
+    } else {
+      bg = Colors.transparent;
+      fg = KhidmahColors.ink;
+      border = null;
+    }
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: DateFormat('EEEE d MMMM').format(date),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              Text(
+                letter,
+                style: GoogleFonts.outfit(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: KhidmahColors.inkMuted,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: border,
+                ),
+                child: Text(
+                  '${date.day}',
+                  style: GoogleFonts.outfit(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hasShift ? KhidmahColors.amber : Colors.transparent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatBox extends StatelessWidget {
+  const _StatBox({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: KhidmahColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: GoogleFonts.outfit(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: KhidmahColors.ink,
+              ),
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.outfit(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: KhidmahColors.inkMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One booked shift: date block, title, time · place, status tag.
+class _ShiftRow extends StatelessWidget {
+  const _ShiftRow({required this.shift, required this.onTap});
+  final UpcomingShift shift;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = shift.effectiveStart;
+    final end = shift.effectiveEnd;
+    final place = shift.opportunity.location;
+    final when = formatShiftTimeRange(start, end);
+    final (label, tone) = shiftStatusTag(shift);
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(13, 13, 14, 13),
+        child: Row(
+          children: [
+            NfDateBlock(date: start),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    shift.opportunity.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: KhidmahColors.ink,
                     ),
                   ),
-                );
-              }),
-            ],
-          ),
-        );
-      },
+                  const SizedBox(height: 2),
+                  Text(
+                    place == null || place.isEmpty ? when : '$when · $place',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: KhidmahColors.inkMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  NfTag(label: label, tone: tone),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: KhidmahColors.inkMuted,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _CalendarTab extends ConsumerStatefulWidget {
-  const _CalendarTab();
-
-  @override
-  ConsumerState<_CalendarTab> createState() => _CalendarTabState();
-}
-
-class _CalendarTabState extends ConsumerState<_CalendarTab> {
-  DateTime _focused = DateTime.now();
+class _EmptyWeek extends StatelessWidget {
+  const _EmptyWeek({required this.message, required this.showFind});
+  final String message;
+  final bool showFind;
 
   @override
   Widget build(BuildContext context) {
-    final monthStart = DateTime(_focused.year, _focused.month);
-    final monthEnd = DateTime(_focused.year, _focused.month + 1, 0, 23, 59, 59);
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: ref
-          .read(shiftsRepositoryProvider)
-          .fetchCalendarOpportunities(monthStart, monthEnd),
-      builder: (context, opps) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const KhidmahSectionHeader(
-          title: 'Calendar',
-          subtitle: 'Published opportunities this month.',
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: TableCalendar(
-            firstDay: DateTime.utc(2020),
-            lastDay: DateTime.utc(2030),
-            focusedDay: _focused,
-            onPageChanged: (d) => setState(() => _focused = d),
-            calendarStyle: const CalendarStyle(
-              todayDecoration: BoxDecoration(
-                color: KhidmahColors.gold,
-                shape: BoxShape.circle,
+    return NfCard(
+      dashed: true,
+      color: Colors.transparent,
+      shadow: false,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      child: Row(
+        children: [
+          const NfIconTile(icon: Icons.event_busy_rounded, size: 40),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message, style: NfType.meta(size: 14))),
+          if (showFind)
+            NfLink(label: 'Find a shift', onTap: () => context.go('/discover')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dark "streak at stake" card nudging the next booking.
+class _StreakNudge extends StatelessWidget {
+  const _StreakNudge({
+    required this.upcoming,
+    required this.streak,
+    required this.points,
+  });
+
+  final List<UpcomingShift> upcoming;
+  final int streak;
+  final num points;
+
+  static String _ordinal(int d) {
+    if (d >= 11 && d <= 13) return '${d}th';
+    return switch (d % 10) {
+      1 => '${d}st',
+      2 => '${d}nd',
+      3 => '${d}rd',
+      _ => '${d}th',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final last = upcoming.isEmpty ? null : upcoming.last.effectiveStart;
+    // Only nudge when the calendar runs dry within the next two weeks.
+    if (last != null && last.isAfter(now.add(const Duration(days: 14)))) {
+      return const SizedBox.shrink();
+    }
+
+    final nextLevel = (volunteerLevel(points) + 1).clamp(2, 10);
+    final title = last == null
+        ? 'Nothing booked yet'
+        : 'Nothing booked after the ${_ordinal(last.day)}';
+    final body = streak > 0
+        ? 'One more shift keeps your $streak-week run alive — and earns '
+              'points toward Level $nextLevel.'
+        : 'Book a shift this week to start a streak and earn points '
+              'toward Level $nextLevel.';
+
+    return NfDarkCard(
+      padding: const EdgeInsets.all(18),
+      radius: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.local_fire_department_rounded,
+                size: 16,
+                color: KhidmahColors.amber,
               ),
-              selectedDecoration: BoxDecoration(
-                color: KhidmahColors.primary,
-                shape: BoxShape.circle,
+              const SizedBox(width: 7),
+              Text(
+                streak > 0 ? 'STREAK AT STAKE' : 'START A STREAK',
+                style: NfType.overline(color: KhidmahColors.amber),
               ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(title, style: NfType.title(color: Colors.white, size: 17)),
+          const SizedBox(height: 4),
+          Text(
+            body,
+            style: NfType.body(color: KhidmahColors.lavender, size: 13.5),
+          ),
+          const SizedBox(height: 14),
+          NfButton(
+            label: 'Keep it going',
+            icon: Icons.arrow_forward_rounded,
+            height: 44,
+            fontSize: 14.5,
+            expand: false,
+            onPressed: () => context.go('/discover'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinkTile extends StatelessWidget {
+  const _LinkTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: KhidmahColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: KhidmahColors.violet),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: GoogleFonts.outfit(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: KhidmahColors.ink,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: KhidmahColors.inkMuted,
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        if (opps.connectionState == ConnectionState.waiting)
-          const Center(child: CircularProgressIndicator())
-        else if (opps.hasError)
-          Text('${opps.error}')
-        else if ((opps.data ?? []).isEmpty)
-          Text(
-            'No opportunities this month',
-            style: KhidmahTypography.subtitle(),
-          )
-        else
-          Column(
-            children: opps.data!.map((o) {
-              final start = DateTime.parse(o['start_time'] as String);
-              return Card(
-                child: ListTile(
-                  title: Text(o['title'] as String? ?? 'Opportunity'),
-                  subtitle: Text(DateFormat('MMM d · h:mm a').format(start)),
-                  onTap: () => context.push('/discover/${o['id']}'),
-                ),
-              );
-            }).toList(),
-          ),
-      ],
-    );
-      },
+      ),
     );
   }
 }
-
-class _EventsTab extends ConsumerWidget {
-  const _EventsTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final events = ref.watch(eventsProvider);
-    return events.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('$e')),
-      data: (list) {
-        if (list.isEmpty) {
-          return const KhidmahEmptyState(
-            icon: Icons.event,
-            title: 'No upcoming events',
-            subtitle: 'Events from your organizations will appear here.',
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: list.length,
-          itemBuilder: (_, i) {
-            final e = list[i];
-            return Card(
-              child: ListTile(
-                title: Text(e['title'] as String? ?? 'Event'),
-                subtitle: Text(
-                  DateFormat('EEE, MMM d · h:mm a').format(
-                    DateTime.parse(e['start_time'] as String),
-                  ),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-

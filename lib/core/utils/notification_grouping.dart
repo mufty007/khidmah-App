@@ -1,10 +1,7 @@
 import 'package:khidmah/data/repositories/notifications_repository.dart';
 
 class NotificationDateSection {
-  const NotificationDateSection({
-    required this.label,
-    required this.items,
-  });
+  const NotificationDateSection({required this.label, required this.items});
 
   final String label;
   final List<AppNotification> items;
@@ -46,10 +43,8 @@ List<NotificationDateSection> groupNotificationsByDate(
 
   return order
       .map(
-        (label) => NotificationDateSection(
-          label: label,
-          items: sections[label]!,
-        ),
+        (label) =>
+            NotificationDateSection(label: label, items: sections[label]!),
       )
       .toList();
 }

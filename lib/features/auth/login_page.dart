@@ -39,13 +39,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _error = null;
     });
     try {
-      await ref.read(authRepositoryProvider).signInWithPassword(
+      await ref
+          .read(authRepositoryProvider)
+          .signInWithPassword(
             email: _emailController.text.trim(),
             password: _passwordController.text,
           );
       if (!mounted) return;
-      final introDone =
-          await ref.read(preferencesServiceProvider).isVolunteerIntroComplete();
+      final introDone = await ref
+          .read(preferencesServiceProvider)
+          .isVolunteerIntroComplete();
       if (!mounted) return;
       context.go(introDone ? '/home' : '/intro');
     } on AuthException catch (e) {
@@ -55,7 +58,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             : e.message;
       });
     } catch (_) {
-      setState(() => _error = 'Something went wrong. Check your connection and try again.');
+      setState(
+        () => _error =
+            'Something went wrong. Check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -144,15 +150,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               trailing: AuthEyeButton(
                                 dark: true,
                                 obscured: _obscure,
-                                onTap: () => setState(() => _obscure = !_obscure),
+                                onTap: () =>
+                                    setState(() => _obscure = !_obscure),
                               ),
                             ),
                             Align(
                               alignment: Alignment.centerLeft,
                               child: TextButton(
-                                onPressed: () => context.push('/forgot-password'),
+                                onPressed: () =>
+                                    context.push('/forgot-password'),
                                 style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
                                   foregroundColor: KhidmahColors.amber,
                                 ),
                                 child: Text(

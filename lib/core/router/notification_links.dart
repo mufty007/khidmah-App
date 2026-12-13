@@ -14,25 +14,26 @@ String? volunteerRouteFromNotificationLink(String? link) {
     return '/messages';
   }
   if (path.contains('inbox') || path.contains('notification')) {
-    return '/notifications';
+    return '/home/notifications';
   }
   if (path.contains('schedule') || path.contains('shifts')) {
     return '/schedule';
   }
-  final oppId = RegExp(r'opportunit(?:y|ies)?[/:]([a-f0-9-]{36})', caseSensitive: false)
-      .firstMatch(path)
-      ?.group(1);
-  if (oppId != null) return '/discover/$oppId';
+  final oppId = RegExp(
+    r'opportunit(?:y|ies)?[/:]([a-f0-9-]{36})',
+    caseSensitive: false,
+  ).firstMatch(path)?.group(1);
+  if (oppId != null) return '/shift/$oppId';
   if (path.contains('discover') ||
       path.contains('opportunit') ||
       path.contains('find-opportunit')) {
     return '/discover';
   }
   if (path.contains('leaderboard')) {
-    return '/leaderboard';
+    return '/profile/leaderboard';
   }
   if (path.contains('certificate')) {
-    return '/profile/growth?tab=certificates';
+    return '/profile/certificates';
   }
   if (path.contains('reward')) {
     return '/profile/growth?tab=rewards';
@@ -56,12 +57,12 @@ String? volunteerRouteFromNotificationLink(String? link) {
     final sub = path.replaceFirst('/volunteer/', '');
     if (sub.startsWith('messages')) return '/messages';
     if (sub.startsWith('inbox') || sub.startsWith('notification')) {
-      return '/notifications';
+      return '/home/notifications';
     }
     if (sub.startsWith('schedule')) return '/schedule';
     if (sub.startsWith('find-opportunities')) return '/discover';
-    if (sub.startsWith('leaderboard')) return '/leaderboard';
-    if (sub.startsWith('certificate')) return '/profile/growth?tab=certificates';
+    if (sub.startsWith('leaderboard')) return '/profile/leaderboard';
+    if (sub.startsWith('certificate')) return '/profile/certificates';
     if (sub.startsWith('reward')) return '/profile/growth?tab=rewards';
     if (sub.startsWith('kudos')) return '/profile/growth?tab=kudos';
     if (sub.startsWith('points')) return '/profile/growth?tab=points';
@@ -130,9 +131,7 @@ String decodeHtmlEntities(String input) {
 String stripHtmlForPreview(String html) {
   if (html.isEmpty) return '';
   final stripped = html.replaceAll(RegExp(r'<[^>]*>'), ' ');
-  return decodeHtmlEntities(stripped)
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  return decodeHtmlEntities(stripped).replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
 /// Plain-text body for detail view when message is not HTML.
@@ -270,4 +269,23 @@ NotificationDisplayStyle notificationDisplayStyle(AppNotification n) {
     backgroundColor: const Color(0xFFF3F4F6),
     iconColor: const Color(0xFF2D264B),
   );
+}
+
+/// Opens a volunteer route from a notification or message link without
+/// breaking the back stack: full-screen pages are pushed, tab pages are
+/// navigated to (their parent tab page stays underneath).
+void openVolunteerRoute(BuildContext context, String route) {
+  final path = Uri.parse(route).path;
+  final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+  final fullScreen =
+      path.startsWith('/share/') ||
+      path.startsWith('/shift/') ||
+      path.startsWith('/booked/') ||
+      path.startsWith('/messages/chat/') ||
+      (segments.length >= 2 && segments.first == 'discover');
+  if (fullScreen) {
+    context.push(route);
+  } else {
+    context.go(route);
+  }
 }

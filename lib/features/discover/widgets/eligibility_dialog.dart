@@ -25,6 +25,8 @@ Future<({String? gender, String? dateOfBirth})?> showEligibilityDialog(
             if (needsGender) ...[
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(16),
+                dropdownColor: Colors.white,
                 decoration: const InputDecoration(labelText: 'Gender'),
                 items: const [
                   DropdownMenuItem(value: 'male', child: Text('Male')),
@@ -65,13 +67,10 @@ Future<({String? gender, String? dateOfBirth})?> showEligibilityDialog(
             onPressed: () {
               if (needsGender && gender == null) return;
               if (needsAge && dob == null) return;
-              Navigator.pop(
-                ctx,
-                (
-                  gender: gender,
-                  dateOfBirth: dob?.toIso8601String().substring(0, 10),
-                ),
-              );
+              Navigator.pop(ctx, (
+                gender: gender,
+                dateOfBirth: dob?.toIso8601String().substring(0, 10),
+              ));
             },
             child: const Text('Continue'),
           ),

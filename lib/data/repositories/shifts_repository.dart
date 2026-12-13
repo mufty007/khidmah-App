@@ -70,18 +70,24 @@ class ShiftsRepository {
   }
 
   Future<void> checkIn(String signupId) async {
-    await _client.from('volunteer_signups').update({
-      'checked_in_at': DateTime.now().toUtc().toIso8601String(),
-      'status': 'confirmed',
-    }).eq('id', signupId);
+    await _client
+        .from('volunteer_signups')
+        .update({
+          'checked_in_at': DateTime.now().toUtc().toIso8601String(),
+          'status': 'confirmed',
+        })
+        .eq('id', signupId);
   }
 
   Future<void> checkOut(String signupId, double hours) async {
-    await _client.from('volunteer_signups').update({
-      'hours_logged': hours,
-      'hours_status': 'pending_approval',
-      'status': 'completed',
-    }).eq('id', signupId);
+    await _client
+        .from('volunteer_signups')
+        .update({
+          'hours_logged': hours,
+          'hours_status': 'pending_approval',
+          'status': 'completed',
+        })
+        .eq('id', signupId);
   }
 
   Future<Map<String, dynamic>?> fetchAvailability() async {
@@ -110,11 +116,14 @@ class ShiftsRepository {
         (row?['goals'] as Map<String, dynamic>?) ?? <String, dynamic>{};
     final mergedGoals = {...existingGoals, ...goalsPatch};
 
-    await _client.from('volunteer_profiles').update({
-      'availability': availability,
-      'goals': mergedGoals,
-      'blackout_dates': ?blackoutDates,
-    }).eq('id', volunteerProfileId);
+    await _client
+        .from('volunteer_profiles')
+        .update({
+          'availability': availability,
+          'goals': mergedGoals,
+          'blackout_dates': ?blackoutDates,
+        })
+        .eq('id', volunteerProfileId);
   }
 
   Future<void> requestLeave({
@@ -135,10 +144,10 @@ class ShiftsRepository {
     required Map<String, dynamic> availability,
     required List<dynamic> blackoutDates,
   }) async {
-    await _client.from('volunteer_profiles').update({
-      'availability': availability,
-      'blackout_dates': blackoutDates,
-    }).eq('id', volunteerProfileId);
+    await _client
+        .from('volunteer_profiles')
+        .update({'availability': availability, 'blackout_dates': blackoutDates})
+        .eq('id', volunteerProfileId);
   }
 
   Future<List<Map<String, dynamic>>> fetchHoursRows() async {
@@ -168,7 +177,9 @@ class ShiftsRepository {
     );
   }
 
-  Future<List<Map<String, dynamic>>> fetchMyRsvps(String volunteerProfileId) async {
+  Future<List<Map<String, dynamic>>> fetchMyRsvps(
+    String volunteerProfileId,
+  ) async {
     return List<Map<String, dynamic>>.from(
       await _client
           .from('event_rsvps')

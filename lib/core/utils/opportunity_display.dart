@@ -7,8 +7,11 @@ import 'package:khidmah/data/models/opportunity_models.dart';
 /// Returns true when [date] falls within the current calendar week (Mon–Sun).
 bool isThisWeek(DateTime date) {
   final now = DateTime.now();
-  final monday = DateTime(now.year, now.month, now.day)
-      .subtract(Duration(days: now.weekday - DateTime.monday));
+  final monday = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).subtract(Duration(days: now.weekday - DateTime.monday));
   final sunday = monday.add(const Duration(days: 6, hours: 23, minutes: 59));
   return !date.isBefore(monday) && !date.isAfter(sunday);
 }
@@ -32,7 +35,9 @@ int computeOpportunityPoints(OpportunityItem opportunity) {
 
 /// Progress bar fill color: green when >= 75% staffed, orange otherwise.
 Color staffingProgressColor(double ratio) {
-  return ratio >= 0.75 ? KhidmahColors.discoverGreen : KhidmahColors.discoverOrange;
+  return ratio >= 0.75
+      ? KhidmahColors.discoverGreen
+      : KhidmahColors.discoverOrange;
 }
 
 /// Builds the card subtitle line: "Org · Dept · team-friendly".
@@ -79,8 +84,8 @@ String formatOpportunityTimeRangeChip(DateTime start, DateTime end) {
 
 /// True when title or description mentions Maghrib or Iftar context.
 bool hasMaghribContext(OpportunityItem opportunity) {
-  final text =
-      '${opportunity.title} ${opportunity.description ?? ''}'.toLowerCase();
+  final text = '${opportunity.title} ${opportunity.description ?? ''}'
+      .toLowerCase();
   return text.contains('maghrib') || text.contains('iftar');
 }
 

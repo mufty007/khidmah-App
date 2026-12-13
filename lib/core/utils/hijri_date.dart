@@ -1,10 +1,6 @@
 /// Umm al-Qura-style Hijri conversion (ported from web hijriDate.ts).
 class HijriDate {
-  const HijriDate({
-    required this.year,
-    required this.month,
-    required this.day,
-  });
+  const HijriDate({required this.year, required this.month, required this.day});
 
   final int year;
   final int month;
@@ -46,9 +42,11 @@ HijriDate _julianDayToHijri(double jd) {
   final l = (jd - _hijriEpoch).floor() + 10632;
   final n = ((l - 1) / 10631).floor();
   final l2 = l - 10631 * n + 354;
-  final j = ((10985 - l2) / 5316).floor() * ((50 * l2) / 17719).floor() +
+  final j =
+      ((10985 - l2) / 5316).floor() * ((50 * l2) / 17719).floor() +
       (l2 / 5670).floor() * ((43 * l2) / 15238).floor();
-  final l3 = l2 -
+  final l3 =
+      l2 -
       ((30 - j) / 15).floor() * ((17719 * j) / 50).floor() -
       (j / 16).floor() * ((15238 * j) / 43).floor() +
       29;
@@ -59,11 +57,7 @@ HijriDate _julianDayToHijri(double jd) {
 }
 
 HijriDate gregorianToHijri(DateTime date) {
-  final jd = _gregorianToJulianDay(
-    date.year,
-    date.month,
-    date.day,
-  );
+  final jd = _gregorianToJulianDay(date.year, date.month, date.day);
   return _julianDayToHijri(jd.toDouble());
 }
 

@@ -34,7 +34,8 @@ EligibilityResult checkSignupEligibility({
   final needsGender =
       pref != null && pref != 'any' && (gender == null || gender.isEmpty);
 
-  final needsAge = (opportunity.minAge != null || opportunity.maxAge != null) &&
+  final needsAge =
+      (opportunity.minAge != null || opportunity.maxAge != null) &&
       (dateOfBirth == null || dateOfBirth.isEmpty);
 
   if (needsGender || needsAge) {

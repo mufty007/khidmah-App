@@ -1,5 +1,4 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:khidmah/core/utils/growth_display.dart';
 import 'package:khidmah/data/repositories/volunteer_identity_repository.dart';
 
 class GrowthGoalsData {
@@ -35,10 +34,7 @@ class RewardsData {
 }
 
 class PointsData {
-  const PointsData({
-    required this.totalPoints,
-    required this.history,
-  });
+  const PointsData({required this.totalPoints, required this.history});
 
   final num totalPoints;
   final List<Map<String, dynamic>> history;
@@ -64,8 +60,9 @@ class GrowthRepository {
 
     final goals = vp['goals'] as Map<String, dynamic>? ?? {};
     final monthStart = DateTime(DateTime.now().year, DateTime.now().month);
-    final weekStart =
-        DateTime.now().subtract(Duration(days: DateTime.now().weekday - 1));
+    final weekStart = DateTime.now().subtract(
+      Duration(days: DateTime.now().weekday - 1),
+    );
 
     final hoursSignups = await _client
         .from('volunteer_signups')
@@ -102,12 +99,15 @@ class GrowthRepository {
     required int monthlyHours,
     required int weeklyShifts,
   }) async {
-    await _client.from('volunteer_profiles').update({
-      'goals': {
-        'monthly_hours': monthlyHours,
-        'weekly_shifts': weeklyShifts,
-      },
-    }).eq('id', volunteerProfileId);
+    await _client
+        .from('volunteer_profiles')
+        .update({
+          'goals': {
+            'monthly_hours': monthlyHours,
+            'weekly_shifts': weeklyShifts,
+          },
+        })
+        .eq('id', volunteerProfileId);
   }
 
   Future<List<Map<String, dynamic>>> fetchKudos() async {
@@ -148,11 +148,7 @@ class GrowthRepository {
   Future<RewardsData> fetchRewards() async {
     final identity = await _identity.fetch();
     if (identity?.volunteerProfileId == null) {
-      return RewardsData(
-        points: 0,
-        catalog: demoRewardsCatalog(),
-        redemptions: const [],
-      );
+      return const RewardsData(points: 0, catalog: [], redemptions: []);
     }
 
     final vp = await _client
@@ -188,12 +184,11 @@ class GrowthRepository {
       }
     }
 
-    if (catalog.isEmpty) {
-      catalog = demoRewardsCatalog();
-    } else {
+    if (catalog.isNotEmpty) {
       catalog.sort(
-        (a, b) => ((a['points_required'] as num?) ?? 0)
-            .compareTo((b['points_required'] as num?) ?? 0),
+        (a, b) => ((a['points_required'] as num?) ?? 0).compareTo(
+          (b['points_required'] as num?) ?? 0,
+        ),
       );
     }
 
@@ -239,9 +234,10 @@ class GrowthRepository {
         .single();
 
     final current = (vp['reward_points'] as num?) ?? 0;
-    await _client.from('volunteer_profiles').update({
-      'reward_points': current - pointsCost,
-    }).eq('id', volunteerProfileId);
+    await _client
+        .from('volunteer_profiles')
+        .update({'reward_points': current - pointsCost})
+        .eq('id', volunteerProfileId);
   }
 
   Future<PointsData> fetchPoints() async {
@@ -309,9 +305,20 @@ class GrowthRepository {
     }
   }
 
-  Future<List<Map<String, dynamic>>> fetchLeaderboard() async {
+  Future<List<Map<String, dynamic>>> fetchLeaderboard({
+    String? organizationId,
+  }) async {
     final identity = await _identity.fetch();
     if (identity?.volunteerProfileId == null) return [];
+    if (organizationId != null) {
+      final res = await _client.rpc(
+        'get_leaderboard',
+        params: {
+          'org_ids': [organizationId],
+        },
+      );
+      return List<Map<String, dynamic>>.from(res as List);
+    }
 
     final orgs = await _client
         .from('organization_volunteers')
@@ -330,4 +337,122 @@ class GrowthRepository {
     );
     return List<Map<String, dynamic>>.from(res as List);
   }
+
+  /// Fellow active volunteers in the user's organizations.
+  Future<List<Teammate>> fetchTeammates() async {
+    final identity = await _identity.fetch();
+    final me = identity?.volunteerProfileId;
+    if (me == null) return [];
+    final orgIds = List<Map<String, dynamic>>.from(
+      await _client
+              .from('organization_volunteers')
+              .select('organization_id')
+              .eq('volunteer_profile_id', me)
+              .eq('status', 'active')
+          as List,
+    ).map((o) => o['organization_id'] as String).toList();
+    if (orgIds.isEmpty) return [];
+
+    final rows = List<Map<String, dynamic>>.from(
+      await _client
+              .from('organization_volunteers')
+              .select('''
+                organization_id,
+                volunteer_profiles!inner (
+                  id,
+                  profiles:profile_id ( full_name, avatar_url )
+                )
+              ''')
+              .inFilter('organization_id', orgIds)
+              .eq('status', 'active')
+          as List,
+    );
+    final seen = <String>{};
+    final out = <Teammate>[];
+    for (final r in rows) {
+      final vp = r['volunteer_profiles'] as Map<String, dynamic>?;
+      final id = vp?['id'] as String?;
+      if (id == null || id == me || !seen.add(id)) continue;
+      final profile = vp?['profiles'] as Map<String, dynamic>?;
+      out.add(
+        Teammate(
+          volunteerProfileId: id,
+          organizationId: r['organization_id'] as String,
+          fullName: profile?['full_name'] as String? ?? 'Volunteer',
+          avatarUrl: profile?['avatar_url'] as String?,
+        ),
+      );
+    }
+    out.sort((a, b) => a.fullName.compareTo(b.fullName));
+    return out;
+  }
+
+  /// Records kudos for a teammate and notifies them.
+  Future<void> sendKudos({
+    required Teammate to,
+    required String category,
+    String? message,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw Exception('Not signed in');
+    final text = message?.trim();
+    await _client.from('volunteer_kudos').insert({
+      'volunteer_profile_id': to.volunteerProfileId,
+      'organization_id': to.organizationId,
+      'given_by': user.id,
+      'category': category,
+      'message': (text == null || text.isEmpty) ? null : text,
+    });
+    try {
+      final vp = await _client
+          .from('volunteer_profiles')
+          .select('profiles:profile_id(user_id)')
+          .eq('id', to.volunteerProfileId)
+          .maybeSingle();
+      final profiles = vp?['profiles'];
+      final userId = profiles is Map ? profiles['user_id'] as String? : null;
+      if (userId != null) {
+        await _client.from('notifications').insert({
+          'user_id': userId,
+          'organization_id': to.organizationId,
+          'type': 'kudos',
+          'title': 'You received kudos!',
+          'message': (text == null || text.isEmpty)
+              ? 'A teammate recognized your service.'
+              : '"$text"',
+          'link': '/volunteer/growth/kudos',
+        });
+      }
+    } catch (_) {
+      // The kudos itself is saved; the notification is best-effort.
+    }
+  }
+
+  /// How many kudos the user has given, or null when not visible.
+  Future<int?> fetchKudosGivenCount() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    try {
+      final rows = await _client
+          .from('volunteer_kudos')
+          .select('id')
+          .eq('given_by', user.id);
+      return (rows as List).length;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+class Teammate {
+  const Teammate({
+    required this.volunteerProfileId,
+    required this.organizationId,
+    required this.fullName,
+    this.avatarUrl,
+  });
+  final String volunteerProfileId;
+  final String organizationId;
+  final String fullName;
+  final String? avatarUrl;
 }

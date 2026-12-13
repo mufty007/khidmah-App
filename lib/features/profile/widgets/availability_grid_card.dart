@@ -134,10 +134,7 @@ class _SlotRow extends StatelessWidget {
 }
 
 class _GridCell extends StatelessWidget {
-  const _GridCell({
-    required this.selected,
-    required this.onTap,
-  });
+  const _GridCell({required this.selected, required this.onTap});
 
   final bool selected;
   final VoidCallback onTap;

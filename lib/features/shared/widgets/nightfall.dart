@@ -16,15 +16,19 @@ import 'package:khidmah/core/theme/khidmah_colors.dart';
 // ════════════════════════════════════════════════════════════════════════
 
 abstract final class NfType {
-  static TextStyle _o(double size, FontWeight w, Color c,
-          {double? ls, double? h}) =>
-      GoogleFonts.outfit(
-        fontSize: size,
-        fontWeight: w,
-        color: c,
-        letterSpacing: ls == null ? null : ls * size,
-        height: h,
-      );
+  static TextStyle _o(
+    double size,
+    FontWeight w,
+    Color c, {
+    double? ls,
+    double? h,
+  }) => GoogleFonts.outfit(
+    fontSize: size,
+    fontWeight: w,
+    color: c,
+    letterSpacing: ls == null ? null : ls * size,
+    height: h,
+  );
 
   /// Page title (30 / 700).
   static TextStyle h1({Color color = KhidmahColors.ink}) =>
@@ -51,24 +55,29 @@ abstract final class NfType {
     Color color = KhidmahColors.ink,
     double size = 15,
     FontWeight weight = FontWeight.w500,
-  }) =>
-      _o(size, weight, color, h: 1.45);
+  }) => _o(size, weight, color, h: 1.45);
 
   /// Secondary line (13 / 500).
-  static TextStyle meta({Color color = KhidmahColors.inkMuted, double size = 13}) =>
-      _o(size, FontWeight.w500, color, h: 1.35);
+  static TextStyle meta({
+    Color color = KhidmahColors.inkMuted,
+    double size = 13,
+  }) => _o(size, FontWeight.w500, color, h: 1.35);
 
   /// Uppercase overline (12 / 700, tracked).
-  static TextStyle overline({Color color = KhidmahColors.inkMuted, double size = 12}) =>
-      _o(size, FontWeight.w700, color, ls: .1);
+  static TextStyle overline({
+    Color color = KhidmahColors.inkMuted,
+    double size = 12,
+  }) => _o(size, FontWeight.w700, color, ls: .1);
 
   /// Field label (12.5 / 600).
   static TextStyle label({Color color = KhidmahColors.inkMuted}) =>
       _o(12.5, FontWeight.w600, color);
 
   /// Big number (e.g. points).
-  static TextStyle number({Color color = KhidmahColors.ink, double size = 28}) =>
-      _o(size, FontWeight.w700, color, ls: -.03, h: 1);
+  static TextStyle number({
+    Color color = KhidmahColors.ink,
+    double size = 28,
+  }) => _o(size, FontWeight.w700, color, ls: -.03, h: 1);
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -78,10 +87,193 @@ abstract final class NfType {
 /// Bottom padding that clears the floating nav bar on shell tabs.
 const double kNfNavClearance = 110;
 
+/// Space to leave under scrolling content so the last item clears the
+/// floating nav (inside the shell, where the shell's padding includes the
+/// nav height) or the gesture bar (outside it).
+double nfScrollBottom(BuildContext context, {double extra = 28}) =>
+    MediaQuery.paddingOf(context).bottom + extra;
+
+/// Keeps scrolling content from running under the status bar and fades in
+/// a compact title bar once the page's large title has scrolled away.
+///
+/// Wrap any scroll view whose [controller] is given here.
+class NfScrollChrome extends StatefulWidget {
+  const NfScrollChrome({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.title,
+    this.dark = false,
+    this.onBack,
+    this.actions = const [],
+    this.threshold = 52,
+  });
+
+  final ScrollController controller;
+  final Widget child;
+  final String? title;
+  final bool dark;
+  final VoidCallback? onBack;
+  final List<Widget> actions;
+  final double threshold;
+
+  @override
+  State<NfScrollChrome> createState() => _NfScrollChromeState();
+}
+
+class _NfScrollChromeState extends State<NfScrollChrome> {
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant NfScrollChrome old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_onScroll);
+      widget.controller.addListener(_onScroll);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final c = widget.controller;
+    if (!c.hasClients) return;
+    final v = c.positions.first.pixels > widget.threshold;
+    if (v != _shown) setState(() => _shown = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final dark = widget.dark;
+    final bg = dark ? KhidmahColors.night : KhidmahColors.page;
+    final fg = dark ? Colors.white : KhidmahColors.ink;
+    final overlay =
+        (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent);
+    final hasBar = widget.title != null || widget.onBack != null;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay,
+      child: Stack(
+        children: [
+          Positioned.fill(child: widget.child),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Opaque status-bar strip: content never scrolls under the clock.
+                Container(height: top, color: bg),
+                if (hasBar)
+                  IgnorePointer(
+                    ignoring: !_shown,
+                    child: AnimatedOpacity(
+                      opacity: _shown ? 1 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      child: Container(
+                        height: 56,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: bg,
+                          border: dark
+                              ? null
+                              : const Border(
+                                  bottom: BorderSide(color: KhidmahColors.line),
+                                ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x141A1333),
+                              blurRadius: 14,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            if (widget.onBack != null) ...[
+                              _CompactBack(dark: dark, onTap: widget.onBack!),
+                              const SizedBox(width: 8),
+                            ] else
+                              const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                widget.title ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: NfType.title(color: fg, size: 17),
+                              ),
+                            ),
+                            ...widget.actions,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactBack extends StatelessWidget {
+  const _CompactBack({required this.dark, required this.onTap});
+  final bool dark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Back',
+      child: Material(
+        color: dark ? Colors.white.withValues(alpha: .1) : Colors.white,
+        shape: CircleBorder(
+          side: BorderSide(
+            color: dark
+                ? Colors.white.withValues(alpha: .14)
+                : KhidmahColors.line,
+          ),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(
+              Icons.arrow_back_rounded,
+              size: 20,
+              color: dark ? Colors.white : KhidmahColors.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Light page with a large title, optional back pill and trailing actions.
 ///
-/// Children are laid out in a scroll view with 20px side gutters.
-class NfPage extends StatelessWidget {
+/// Children are laid out in a scroll view with 20px side gutters. The
+/// status bar stays clear, a compact title bar appears on scroll, and the
+/// last child always clears the floating nav / gesture bar.
+class NfPage extends StatefulWidget {
   const NfPage({
     super.key,
     this.title,
@@ -106,72 +298,97 @@ class NfPage extends StatelessWidget {
   final Widget? titleTrailing;
   final List<Widget> children;
   final Widget? bottomBar;
+
+  /// Kept for call-site compatibility; bottom clearance is now automatic.
   final bool inShell;
   final Future<void> Function()? onRefresh;
   final EdgeInsets padding;
   final ScrollController? controller;
 
   @override
+  State<NfPage> createState() => _NfPageState();
+}
+
+class _NfPageState extends State<NfPage> {
+  ScrollController? _own;
+  ScrollController get _controller =>
+      widget.controller ?? (_own ??= ScrollController());
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final showBack = backLabel != null;
+    final w = widget;
+    final top = MediaQuery.paddingOf(context).top;
+    final showBack = w.backLabel != null;
+    final onBack = w.onBack ?? () => Navigator.of(context).maybePop();
+
     final list = ListView(
-      controller: controller,
+      controller: _controller,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(
-        bottom: bottomBar != null ? 24 : (inShell ? kNfNavClearance : 32),
+        bottom: w.bottomBar != null ? 24 : nfScrollBottom(context),
       ),
       children: [
-        SizedBox(height: MediaQuery.paddingOf(context).top + (showBack ? 8 : 12)),
+        SizedBox(height: top + (showBack ? 8 : 12)),
         if (showBack)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                NfBackPill(
-                  label: backLabel!,
-                  onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                ),
+                NfBackPill(label: w.backLabel!, onTap: onBack),
                 const Spacer(),
-                ...actions,
+                ...w.actions,
               ],
             ),
           ),
-        if (title != null)
+        if (w.title != null)
           Padding(
             padding: EdgeInsets.fromLTRB(20, showBack ? 16 : 0, 20, 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(child: Text(title!, style: NfType.h1())),
-                ?titleTrailing,
+                Expanded(child: Text(w.title!, style: NfType.h1())),
+                ?w.titleTrailing,
                 if (!showBack)
-                  for (final a in actions) ...[const SizedBox(width: 8), a],
+                  for (final a in w.actions) ...[const SizedBox(width: 8), a],
               ],
             ),
           ),
-        if (subtitle != null)
+        if (w.subtitle != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-            child: Text(subtitle!, style: NfType.meta(size: 14)),
+            child: Text(w.subtitle!, style: NfType.meta(size: 14)),
           ),
-        for (final c in children)
-          if (c is NfFullBleed) c.child else Padding(padding: padding, child: c),
+        for (final c in w.children)
+          if (c is NfFullBleed)
+            c.child
+          else
+            Padding(padding: w.padding, child: c),
       ],
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: KhidmahColors.page,
-        body: onRefresh == null
+    return Scaffold(
+      backgroundColor: KhidmahColors.page,
+      body: NfScrollChrome(
+        controller: _controller,
+        title: w.title,
+        onBack: showBack ? onBack : null,
+        threshold: showBack ? 72 : 44,
+        child: w.onRefresh == null
             ? list
             : RefreshIndicator(
                 color: KhidmahColors.night,
-                onRefresh: onRefresh!,
+                edgeOffset: top,
+                onRefresh: w.onRefresh!,
                 child: list,
               ),
-        bottomNavigationBar: bottomBar,
       ),
+      bottomNavigationBar: w.bottomBar,
     );
   }
 }
@@ -240,8 +457,7 @@ class NfHero extends StatelessWidget {
           color: KhidmahColors.night,
           child: Stack(
             children: [
-              if (showMoon)
-                const Positioned.fill(child: NfNightSky()),
+              if (showMoon) const Positioned.fill(child: NfNightSky()),
               Padding(
                 padding: padding.copyWith(top: padding.top + top),
                 child: DefaultTextStyle.merge(
@@ -280,10 +496,11 @@ class _NightSkyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = 150.0 * moonScale;
     final c = Offset(size.width - r * .55, -r * .15);
-    final moon = Path()
-      ..addOval(Rect.fromCircle(center: c, radius: r));
+    final moon = Path()..addOval(Rect.fromCircle(center: c, radius: r));
     final cut = Path()
-      ..addOval(Rect.fromCircle(center: c + Offset(r * .4, r * .3), radius: r * .8));
+      ..addOval(
+        Rect.fromCircle(center: c + Offset(r * .4, r * .3), radius: r * .8),
+      );
     final crescent = Path.combine(PathOperation.difference, moon, cut);
     canvas.drawPath(
       crescent,
@@ -433,37 +650,37 @@ class NfButton extends StatelessWidget {
   final double fontSize;
 
   (Color bg, Color fg, Color border) get _colors => switch (style) {
-        NfButtonStyle.amber => (
-            KhidmahColors.amber,
-            KhidmahColors.onAmber,
-            KhidmahColors.amber,
-          ),
-        NfButtonStyle.night => (
-            KhidmahColors.night,
-            Colors.white,
-            KhidmahColors.night,
-          ),
-        NfButtonStyle.outline => (
-            Colors.white,
-            KhidmahColors.ink,
-            KhidmahColors.line,
-          ),
-        NfButtonStyle.ghostDark => (
-            Colors.white.withValues(alpha: .06),
-            Colors.white,
-            Colors.white.withValues(alpha: .22),
-          ),
-        NfButtonStyle.white => (
-            Colors.white,
-            KhidmahColors.ink,
-            KhidmahColors.line,
-          ),
-        NfButtonStyle.danger => (
-            Colors.white,
-            KhidmahColors.danger,
-            KhidmahColors.line,
-          ),
-      };
+    NfButtonStyle.amber => (
+      KhidmahColors.amber,
+      KhidmahColors.onAmber,
+      KhidmahColors.amber,
+    ),
+    NfButtonStyle.night => (
+      KhidmahColors.night,
+      Colors.white,
+      KhidmahColors.night,
+    ),
+    NfButtonStyle.outline => (
+      Colors.white,
+      KhidmahColors.ink,
+      KhidmahColors.line,
+    ),
+    NfButtonStyle.ghostDark => (
+      Colors.white.withValues(alpha: .06),
+      Colors.white,
+      Colors.white.withValues(alpha: .22),
+    ),
+    NfButtonStyle.white => (
+      Colors.white,
+      KhidmahColors.ink,
+      KhidmahColors.line,
+    ),
+    NfButtonStyle.danger => (
+      Colors.white,
+      KhidmahColors.danger,
+      KhidmahColors.line,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -546,7 +763,9 @@ class NfBackPill extends StatelessWidget {
         color: dark ? Colors.white.withValues(alpha: .1) : Colors.white,
         shape: StadiumBorder(
           side: BorderSide(
-            color: dark ? Colors.white.withValues(alpha: .14) : KhidmahColors.line,
+            color: dark
+                ? Colors.white.withValues(alpha: .14)
+                : KhidmahColors.line,
           ),
         ),
         child: InkWell(
@@ -602,8 +821,8 @@ class NfCircleButton extends StatelessWidget {
     final bg = filled
         ? KhidmahColors.night
         : dark
-            ? Colors.white.withValues(alpha: .1)
-            : Colors.white;
+        ? Colors.white.withValues(alpha: .1)
+        : Colors.white;
     final fg = filled || dark ? Colors.white : KhidmahColors.ink;
     return Tooltip(
       message: tooltip,
@@ -617,8 +836,8 @@ class NfCircleButton extends StatelessWidget {
                 color: filled
                     ? KhidmahColors.night
                     : dark
-                        ? Colors.white.withValues(alpha: .14)
-                        : KhidmahColors.line,
+                    ? Colors.white.withValues(alpha: .14)
+                    : KhidmahColors.line,
               ),
             ),
             child: InkWell(
@@ -927,7 +1146,9 @@ class NfSwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return NfRow(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      leading: icon == null ? null : NfIconTile(icon: icon!, tone: tone, size: 38),
+      leading: icon == null
+          ? null
+          : NfIconTile(icon: icon!, tone: tone, size: 38),
       title: title,
       subtitle: subtitle,
       onTap: onChanged == null ? null : () => onChanged!(!value),
@@ -973,11 +1194,7 @@ class NfIconTile extends StatelessWidget {
 
 /// Date block: "THU / 11".
 class NfDateBlock extends StatelessWidget {
-  const NfDateBlock({
-    super.key,
-    required this.date,
-    this.dark = false,
-  });
+  const NfDateBlock({super.key, required this.date, this.dark = false});
   final DateTime date;
   final bool dark;
 
@@ -1091,7 +1308,11 @@ class NfPointsPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (solid) ...[
-            const Icon(Icons.auto_awesome, size: 14, color: KhidmahColors.onAmber),
+            const Icon(
+              Icons.auto_awesome,
+              size: 14,
+              color: KhidmahColors.onAmber,
+            ),
             const SizedBox(width: 5),
           ],
           Text(
@@ -1190,7 +1411,9 @@ class NfChip extends StatelessWidget {
     if (dark) {
       bg = selected ? KhidmahColors.amber : Colors.white.withValues(alpha: .06);
       fg = selected ? KhidmahColors.onAmber : Colors.white;
-      border = selected ? KhidmahColors.amber : Colors.white.withValues(alpha: .18);
+      border = selected
+          ? KhidmahColors.amber
+          : Colors.white.withValues(alpha: .18);
     } else {
       bg = selected ? KhidmahColors.night : Colors.white;
       fg = selected ? Colors.white : KhidmahColors.inkMuted;
@@ -1288,7 +1511,9 @@ class NfSegmented extends StatelessWidget {
         color: dark ? Colors.white.withValues(alpha: .08) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: dark ? Colors.white.withValues(alpha: .12) : KhidmahColors.line,
+          color: dark
+              ? Colors.white.withValues(alpha: .12)
+              : KhidmahColors.line,
         ),
       ),
       child: Row(
@@ -1320,7 +1545,9 @@ class NfSegmented extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: i == selected
                             ? (dark ? KhidmahColors.onAmber : Colors.white)
-                            : (dark ? KhidmahColors.lavender : KhidmahColors.inkMuted),
+                            : (dark
+                                  ? KhidmahColors.lavender
+                                  : KhidmahColors.inkMuted),
                       ),
                     ),
                   ),
@@ -1425,7 +1652,11 @@ class NfSearchField extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.search_rounded, color: KhidmahColors.inkMuted, size: 21),
+          const Icon(
+            Icons.search_rounded,
+            color: KhidmahColors.inkMuted,
+            size: 21,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -1519,12 +1750,14 @@ class NfField extends StatelessWidget {
     final fg = dark ? Colors.white : KhidmahColors.ink;
     final sub = dark ? KhidmahColors.lavender : KhidmahColors.inkMuted;
     final fill = dark ? Colors.white.withValues(alpha: .06) : Colors.white;
-    final border = dark ? Colors.white.withValues(alpha: .18) : KhidmahColors.line;
+    final border = dark
+        ? Colors.white.withValues(alpha: .18)
+        : KhidmahColors.line;
     final focus = dark ? KhidmahColors.amber : KhidmahColors.violet;
     OutlineInputBorder ob(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: c, width: 1.5),
-        );
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: c, width: 1.5),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1555,7 +1788,9 @@ class NfField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: GoogleFonts.outfit(
-              color: dark ? sub.withValues(alpha: .8) : KhidmahColors.placeholder,
+              color: dark
+                  ? sub.withValues(alpha: .8)
+                  : KhidmahColors.placeholder,
               fontWeight: FontWeight.w500,
             ),
             filled: true,
@@ -1567,17 +1802,27 @@ class NfField extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 14, right: 10),
                     child: Icon(icon, size: 20, color: sub),
                   ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 0,
+              minHeight: 0,
+            ),
             suffixIcon: trailing,
-            contentPadding:
-                EdgeInsets.fromLTRB(icon == null ? 15 : 0, 17, 12, 17),
+            contentPadding: EdgeInsets.fromLTRB(
+              icon == null ? 15 : 0,
+              17,
+              12,
+              17,
+            ),
             border: ob(border),
             enabledBorder: ob(border),
             disabledBorder: ob(border.withValues(alpha: .5)),
             focusedBorder: ob(focus),
-            errorBorder: ob(dark ? const Color(0xFFFF8A80) : KhidmahColors.danger),
-            focusedErrorBorder:
-                ob(dark ? const Color(0xFFFF8A80) : KhidmahColors.danger),
+            errorBorder: ob(
+              dark ? const Color(0xFFFF8A80) : KhidmahColors.danger,
+            ),
+            focusedErrorBorder: ob(
+              dark ? const Color(0xFFFF8A80) : KhidmahColors.danger,
+            ),
             errorStyle: GoogleFonts.outfit(
               color: dark ? const Color(0xFFFF8A80) : KhidmahColors.danger,
               fontWeight: FontWeight.w600,
@@ -2017,7 +2262,9 @@ class NfSheetHeader extends StatelessWidget {
         ),
         Row(
           children: [
-            Expanded(child: Text(title, style: NfType.h1().copyWith(fontSize: 24))),
+            Expanded(
+              child: Text(title, style: NfType.h1().copyWith(fontSize: 24)),
+            ),
             ?trailing,
           ],
         ),
@@ -2044,3 +2291,255 @@ void nfToast(BuildContext context, String message, {bool error = false}) {
 
 /// Formats 1234 → "1,234".
 String nfNumber(num n) => NfPointsPill._fmt(n);
+
+// ════════════════════════════════════════════════════════════════════════
+// Sheets, selects, fixed bars
+// ════════════════════════════════════════════════════════════════════════
+
+/// Opens a Nightfall bottom sheet above the floating nav (root navigator),
+/// lifted over the keyboard and clear of the gesture bar.
+Future<T?> showNfSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool isDismissible = true,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    isDismissible: isDismissible,
+    backgroundColor: KhidmahColors.page,
+    barrierColor: KhidmahColors.night.withValues(alpha: .5),
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .92,
+    ),
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+      child: SafeArea(top: false, child: builder(ctx)),
+    ),
+  );
+}
+
+/// Scrollable sheet body: grab handle + title, then [children] with
+/// 20px gutters, and an optional pinned [footer] (primary action).
+class NfSheetBody extends StatelessWidget {
+  const NfSheetBody({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    required this.children,
+    this.footer,
+  });
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final List<Widget> children;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: NfSheetHeader(
+            title: title,
+            subtitle: subtitle,
+            trailing: trailing,
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+        if (footer != null)
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: KhidmahColors.line)),
+            ),
+            child: footer,
+          ),
+      ],
+    );
+  }
+}
+
+/// Replacement for dropdowns: a field that opens a Nightfall option sheet.
+class NfSelectField<T> extends StatelessWidget {
+  const NfSelectField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.hint = 'Select',
+    this.icon,
+  });
+
+  final String label;
+  final T? value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  final String hint;
+  final IconData? icon;
+
+  String? get _selectedLabel {
+    for (final (v, l) in options) {
+      if (v == value) return l;
+    }
+    return null;
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final picked = await showNfSheet<(T,)>(
+      context,
+      builder: (ctx) => NfSheetBody(
+        title: label,
+        children: [
+          NfListCard(
+            children: [
+              for (final (v, l) in options)
+                NfRow(
+                  title: l,
+                  chevron: false,
+                  trailing: v == value
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: KhidmahColors.violet,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(ctx).pop((v,)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (picked != null) onChanged(picked.$1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _selectedLabel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: NfType.label()),
+        const SizedBox(height: 6),
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: KhidmahColors.line, width: 1.5),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _open(context),
+            child: SizedBox(
+              height: 54,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 15),
+                child: Row(
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 20, color: KhidmahColors.inkMuted),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Text(
+                        selected ?? hint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NfType.body(
+                          color: selected == null
+                              ? KhidmahColors.placeholder
+                              : KhidmahColors.ink,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: KhidmahColors.inkMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Fixed white top bar (chat, detail screens): back circle, title block,
+/// trailing actions. Sits under the status bar.
+class NfAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const NfAppBar({
+    super.key,
+    this.title,
+    this.titleWidget,
+    this.onBack,
+    this.actions = const [],
+  });
+  final String? title;
+  final Widget? titleWidget;
+  final VoidCallback? onBack;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(68);
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(14, top + 8, 14, 10),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: KhidmahColors.line)),
+        ),
+        child: Row(
+          children: [
+            NfCircleButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Back',
+              onTap: onBack ?? () => Navigator.of(context).maybePop(),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child:
+                  titleWidget ??
+                  Text(
+                    title ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NfType.title(size: 17),
+                  ),
+            ),
+            for (final a in actions) ...[const SizedBox(width: 8), a],
+          ],
+        ),
+      ),
+    );
+  }
+}

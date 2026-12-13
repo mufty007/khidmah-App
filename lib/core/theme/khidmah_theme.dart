@@ -21,12 +21,13 @@ abstract final class KhidmahTheme {
       fontFamily: GoogleFonts.outfit().fontFamily,
     );
 
-    final textTheme = GoogleFonts.outfitTextTheme(base.textTheme).apply(
-      bodyColor: KhidmahColors.ink,
-      displayColor: KhidmahColors.ink,
-    );
+    final textTheme = GoogleFonts.outfitTextTheme(
+      base.textTheme,
+    ).apply(bodyColor: KhidmahColors.ink, displayColor: KhidmahColors.ink);
 
-    final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(18));
+    final pill = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+    );
 
     return base.copyWith(
       textTheme: textTheme,
@@ -128,11 +129,16 @@ abstract final class KhidmahTheme {
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: KhidmahColors.danger, width: 1.5),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
       ),
       chipTheme: ChipThemeData(
-        labelStyle: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600),
+        labelStyle: GoogleFonts.outfit(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
         side: const BorderSide(color: KhidmahColors.line),
         shape: const StadiumBorder(),
       ),
@@ -202,6 +208,25 @@ abstract final class KhidmahTheme {
           fontWeight: FontWeight.w600,
         ),
       ),
+      canvasColor: Colors.white,
+      popupMenuTheme: PopupMenuThemeData(
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 10,
+        shadowColor: const Color(0x401A1333),
+        position: PopupMenuPosition.under,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: KhidmahColors.line),
+        ),
+        textStyle: GoogleFonts.outfit(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: KhidmahColors.ink,
+        ),
+      ),
+      menuTheme: const MenuThemeData(style: _menuStyle),
+      dropdownMenuTheme: const DropdownMenuThemeData(menuStyle: _menuStyle),
       tabBarTheme: TabBarThemeData(
         labelColor: KhidmahColors.ink,
         unselectedLabelColor: KhidmahColors.inkMuted,
@@ -212,3 +237,16 @@ abstract final class KhidmahTheme {
     );
   }
 }
+
+const _menuStyle = MenuStyle(
+  backgroundColor: WidgetStatePropertyAll(Colors.white),
+  surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+  elevation: WidgetStatePropertyAll(10),
+  shadowColor: WidgetStatePropertyAll(Color(0x401A1333)),
+  shape: WidgetStatePropertyAll(
+    RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(18)),
+      side: BorderSide(color: KhidmahColors.line),
+    ),
+  ),
+);

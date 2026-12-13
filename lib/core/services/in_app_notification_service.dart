@@ -58,11 +58,9 @@ class InAppNotificationService {
             ref.invalidate(notificationsProvider);
             _showBanner(
               title: row['title'] as String? ?? 'Notification',
-              body: stripHtmlForPreview(
-                row['message'] as String? ?? '',
-              ),
+              body: stripHtmlForPreview(row['message'] as String? ?? ''),
               onTap: () {
-                _router?.go('/notifications');
+                _router?.go('/home/notifications');
               },
             );
           },
@@ -116,9 +114,9 @@ class InAppNotificationService {
         .from('conversation_participants')
         .select('conversation_id')
         .eq('user_id', userId);
-    return List<Map<String, dynamic>>.from(res as List)
-        .map((r) => r['conversation_id'] as String)
-        .toSet();
+    return List<Map<String, dynamic>>.from(
+      res as List,
+    ).map((r) => r['conversation_id'] as String).toSet();
   }
 
   void _showBanner({
@@ -151,15 +149,16 @@ class InAppNotificationService {
   }
 
   void handleForegroundPush(RemoteMessage message) {
-    final title = message.notification?.title ??
+    final title =
+        message.notification?.title ??
         message.data['title'] as String? ??
         'Notification';
-    final body = message.notification?.body ??
-        message.data['body'] as String? ??
-        '';
+    final body =
+        message.notification?.body ?? message.data['body'] as String? ?? '';
     _showBanner(title: title, body: body);
   }
 }
 
-final inAppNotificationServiceProvider =
-    Provider<InAppNotificationService>((_) => InAppNotificationService());
+final inAppNotificationServiceProvider = Provider<InAppNotificationService>(
+  (_) => InAppNotificationService(),
+);

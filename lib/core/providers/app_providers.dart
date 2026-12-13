@@ -19,13 +19,13 @@ final userRoleRepositoryProvider = Provider<UserRoleRepository>(
   (ref) => UserRoleRepository(ref.watch(supabaseClientProvider)),
 );
 
-final dashboardRepositoryProvider = Provider<VolunteerDashboardRepository>(
-  (ref) {
-    final repo = VolunteerDashboardRepository(ref.watch(supabaseClientProvider));
-    ref.onDispose(repo.dispose);
-    return repo;
-  },
-);
+final dashboardRepositoryProvider = Provider<VolunteerDashboardRepository>((
+  ref,
+) {
+  final repo = VolunteerDashboardRepository(ref.watch(supabaseClientProvider));
+  ref.onDispose(repo.dispose);
+  return repo;
+});
 
 final preferencesServiceProvider = Provider<PreferencesService>(
   (ref) => PreferencesService(),
@@ -50,8 +50,8 @@ final userRoleProvider = FutureProvider<UserRoleData>((ref) async {
 
 final dashboardProvider =
     AsyncNotifierProvider<DashboardNotifier, DashboardData>(
-  DashboardNotifier.new,
-);
+      DashboardNotifier.new,
+    );
 
 class DashboardNotifier extends AsyncNotifier<DashboardData> {
   @override
@@ -80,7 +80,8 @@ final headerProfileProvider = FutureProvider<Map<String, String?>>((ref) async {
       .eq('user_id', user.id)
       .maybeSingle();
 
-  final name = (profile?['full_name'] as String?)?.trim() ??
+  final name =
+      (profile?['full_name'] as String?)?.trim() ??
       (user.userMetadata?['full_name'] as String?)?.trim() ??
       user.email?.split('@').first ??
       'User';

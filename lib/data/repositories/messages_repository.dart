@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:khidmah/data/models/message_models.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -53,6 +54,58 @@ class MessagesRepository {
         .subscribe();
   }
 
+  void unsubscribeThread() {
+    if (_threadChannel != null) _client.removeChannel(_threadChannel!);
+    _threadChannel = null;
+  }
+
+  /// Uploads a chat photo to the `chat-attachments` bucket and returns its
+  /// public URL. The URL is sent as the message body; [isImageMessage]
+  /// recognises it when rendering.
+  Future<String> uploadChatImage({
+    required String conversationId,
+    required List<int> bytes,
+    required String extension,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+    final ext = extension.toLowerCase().replaceAll('.', '');
+    final path =
+        '$conversationId/${user.id}-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _client.storage
+        .from(chatImageBucket)
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: FileOptions(
+            contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
+          ),
+        );
+    return _client.storage.from(chatImageBucket).getPublicUrl(path);
+  }
+
+  static const chatImageBucket = 'chat-attachments';
+
+  static final _imageUrl = RegExp(
+    r'https?://\S+/storage/v1/object/public/chat-attachments/\S+',
+  );
+
+  /// The photo URL inside a message body, if it carries one.
+  static String? imageUrlIn(String content) =>
+      _imageUrl.firstMatch(content)?.group(0);
+
+  /// The message text without its photo URL.
+  static String captionOf(String content) =>
+      content.replaceAll(_imageUrl, '').trim();
+
+  /// Short preview for the inbox list.
+  static String previewOf(String? content) {
+    if (content == null) return '';
+    if (imageUrlIn(content) == null) return content;
+    final caption = captionOf(content);
+    return caption.isEmpty ? '📷 Photo' : '📷 $caption';
+  }
+
   void dispose() {
     if (_inboxChannel != null) _client.removeChannel(_inboxChannel!);
     if (_threadChannel != null) _client.removeChannel(_threadChannel!);
@@ -70,8 +123,9 @@ class MessagesRepository {
     final partList = List<Map<String, dynamic>>.from(parts as List);
     if (partList.isEmpty) return [];
 
-    final convoIds =
-        partList.map((p) => p['conversation_id'] as String).toList();
+    final convoIds = partList
+        .map((p) => p['conversation_id'] as String)
+        .toList();
 
     final convos = await _client
         .from('conversations')
@@ -106,7 +160,8 @@ class MessagesRepository {
         updatedAt = DateTime.parse(lastMsg['created_at'] as String);
 
         if (lastSender != user.id) {
-          final staleThread = lastRead == null &&
+          final staleThread =
+              lastRead == null &&
               DateTime.now().difference(updatedAt).inDays > 7;
 
           if (staleThread) {
@@ -152,20 +207,22 @@ class MessagesRepository {
       final names = profiles.map((p) => p.fullName).toList();
       final initials = profiles.map((p) => p.initial).toList();
 
-      summaries.add(ConversationSummary(
-        id: id,
-        subject: c['subject'] as String?,
-        type: c['type'] as String? ?? 'direct',
-        lastMessage: lastContent,
-        updatedAt: updatedAt,
-        unreadCount: unread,
-        participantNames: names,
-        memberCount: memberCount,
-        participantInitials: initials,
-        otherParticipantRole: profiles.isNotEmpty
-            ? profiles.first.role
-            : 'Coordinator',
-      ));
+      summaries.add(
+        ConversationSummary(
+          id: id,
+          subject: c['subject'] as String?,
+          type: c['type'] as String? ?? 'direct',
+          lastMessage: lastContent,
+          updatedAt: updatedAt,
+          unreadCount: unread,
+          participantNames: names,
+          memberCount: memberCount,
+          participantInitials: initials,
+          otherParticipantRole: profiles.isNotEmpty
+              ? profiles.first.role
+              : 'Coordinator',
+        ),
+      );
     }
     return summaries;
   }
@@ -179,8 +236,10 @@ class MessagesRepository {
         .order('created_at', ascending: true);
 
     final msgs = List<Map<String, dynamic>>.from(res as List);
-    final senderIds =
-        msgs.map((m) => m['sender_id'] as String).toSet().toList();
+    final senderIds = msgs
+        .map((m) => m['sender_id'] as String)
+        .toSet()
+        .toList();
 
     Map<String, String> names = {};
     if (senderIds.isNotEmpty) {
@@ -282,9 +341,10 @@ class MessagesRepository {
       'content': content,
     });
 
-    await _client.from('conversations').update({
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', conversationId);
+    await _client
+        .from('conversations')
+        .update({'updated_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('id', conversationId);
 
     final participants = await _client
         .from('conversation_participants')
@@ -297,9 +357,10 @@ class MessagesRepository {
         .select('full_name')
         .eq('user_id', user.id)
         .maybeSingle();
-    final senderName =
-        senderProfile?['full_name'] as String? ?? 'Someone';
-    final body = content.length > 50 ? '${content.substring(0, 50)}...' : content;
+    final senderName = senderProfile?['full_name'] as String? ?? 'Someone';
+    final body = content.length > 50
+        ? '${content.substring(0, 50)}...'
+        : content;
 
     for (final p in List<Map<String, dynamic>>.from(participants as List)) {
       final recipientId = p['user_id'] as String;
@@ -371,9 +432,9 @@ class MessagesRepository {
         .eq('volunteer_profile_id', vol['id'])
         .eq('status', 'active');
 
-    final orgIds = List<Map<String, dynamic>>.from(myOrgs as List)
-        .map((o) => o['organization_id'] as String)
-        .toList();
+    final orgIds = List<Map<String, dynamic>>.from(
+      myOrgs as List,
+    ).map((o) => o['organization_id'] as String).toList();
     if (orgIds.isEmpty) return [];
 
     final roles = await _client
@@ -383,10 +444,9 @@ class MessagesRepository {
         .inFilter('role', ['admin', 'coordinator'])
         .neq('user_id', user.id);
 
-    final userIds = List<Map<String, dynamic>>.from(roles as List)
-        .map((r) => r['user_id'] as String)
-        .toSet()
-        .toList();
+    final userIds = List<Map<String, dynamic>>.from(
+      roles as List,
+    ).map((r) => r['user_id'] as String).toSet().toList();
     if (userIds.isEmpty) return [];
 
     final profiles = await _client
@@ -430,14 +490,96 @@ class MessagesRepository {
       'user_id': user.id,
     });
 
-    final others =
-        participantUserIds.where((uid) => uid != user.id).toList();
+    final others = participantUserIds.where((uid) => uid != user.id).toList();
     if (others.isNotEmpty) {
-      await _client.from('conversation_participants').insert(
-        others.map((uid) => {'conversation_id': id, 'user_id': uid}).toList(),
-      );
+      await _client
+          .from('conversation_participants')
+          .insert(
+            others
+                .map((uid) => {'conversation_id': id, 'user_id': uid})
+                .toList(),
+          );
     }
     return id;
+  }
+
+  /// The coordinator (preferred) or admin to contact about an
+  /// organization's shifts, with their role label.
+  Future<(MessageableUser, String)?> fetchOrganizationContact(
+    String organizationId,
+  ) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    final roles = List<Map<String, dynamic>>.from(
+      await _client
+              .from('user_roles')
+              .select('user_id, role')
+              .eq('organization_id', organizationId)
+              .inFilter('role', ['coordinator', 'admin'])
+              .neq('user_id', user.id)
+          as List,
+    );
+    if (roles.isEmpty) return null;
+    roles.sort(
+      (a, b) => (a['role'] == 'coordinator' ? 0 : 1).compareTo(
+        b['role'] == 'coordinator' ? 0 : 1,
+      ),
+    );
+    final pick = roles.first;
+    final profile = await _client
+        .from('profiles')
+        .select('user_id, full_name, email')
+        .eq('user_id', pick['user_id'] as String)
+        .maybeSingle();
+    if (profile == null) return null;
+    return (
+      MessageableUser(
+        userId: profile['user_id'] as String,
+        fullName: profile['full_name'] as String? ?? 'Coordinator',
+        email: profile['email'] as String?,
+      ),
+      pick['role'] == 'coordinator' ? 'Coordinator' : 'Organizer',
+    );
+  }
+
+  /// Reuses an existing one-to-one conversation with [recipientUserId], or
+  /// starts a new one.
+  Future<String> openDirectConversation(String recipientUserId) async {
+    final user = _client.auth.currentUser!;
+    try {
+      final mine = List<Map<String, dynamic>>.from(
+        await _client
+                .from('conversation_participants')
+                .select('conversation_id')
+                .eq('user_id', user.id)
+            as List,
+      ).map((r) => r['conversation_id'] as String).toList();
+      if (mine.isNotEmpty) {
+        final shared = List<Map<String, dynamic>>.from(
+          await _client
+                  .from('conversation_participants')
+                  .select('conversation_id')
+                  .eq('user_id', recipientUserId)
+                  .inFilter('conversation_id', mine)
+              as List,
+        ).map((r) => r['conversation_id'] as String).toList();
+        if (shared.isNotEmpty) {
+          final direct = List<Map<String, dynamic>>.from(
+            await _client
+                    .from('conversations')
+                    .select('id')
+                    .inFilter('id', shared)
+                    .eq('type', 'direct')
+                    .limit(1)
+                as List,
+          );
+          if (direct.isNotEmpty) return direct.first['id'] as String;
+        }
+      }
+    } catch (_) {
+      // Fall through and start a fresh conversation.
+    }
+    return createDirectConversation(recipientUserId);
   }
 
   Future<String> createDirectConversation(String recipientUserId) async {
@@ -446,10 +588,7 @@ class MessagesRepository {
 
     final convo = await _client
         .from('conversations')
-        .insert({
-          'type': 'direct',
-          'organization_id': ?organizationId,
-        })
+        .insert({'type': 'direct', 'organization_id': ?organizationId})
         .select('id')
         .single();
 

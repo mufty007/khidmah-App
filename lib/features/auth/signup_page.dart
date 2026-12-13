@@ -69,7 +69,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       _success = null;
     });
     try {
-      final response = await ref.read(authRepositoryProvider).signUp(
+      final response = await ref
+          .read(authRepositoryProvider)
+          .signUp(
             email: _emailController.text.trim(),
             password: _passwordController.text,
             fullName: _nameController.text.trim(),
@@ -94,7 +96,10 @@ class _SignupPageState extends ConsumerState<SignupPage> {
             : e.message;
       });
     } catch (_) {
-      setState(() => _error = 'Something went wrong. Check your connection and try again.');
+      setState(
+        () => _error =
+            'Something went wrong. Check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -222,8 +227,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                           const SizedBox(height: 14),
                           InkWell(
                             borderRadius: BorderRadius.circular(10),
-                            onTap: () =>
-                                setState(() => _agreedToTerms = !_agreedToTerms),
+                            onTap: () => setState(
+                              () => _agreedToTerms = !_agreedToTerms,
+                            ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -232,8 +238,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                                   height: 24,
                                   child: Checkbox(
                                     value: _agreedToTerms,
-                                    onChanged: (v) =>
-                                        setState(() => _agreedToTerms = v ?? false),
+                                    onChanged: (v) => setState(
+                                      () => _agreedToTerms = v ?? false,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 11),

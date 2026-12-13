@@ -36,10 +36,9 @@ class _KhidmahAppState extends ConsumerState<KhidmahApp> {
     final router = ref.watch(appRouterProvider);
 
     ref.listen<AsyncValue<AuthState>>(authStateProvider, (_, next) {
-      ref.read(inAppNotificationServiceProvider).onAuthStateChanged(
-            ref,
-            next.valueOrNull,
-          );
+      ref
+          .read(inAppNotificationServiceProvider)
+          .onAuthStateChanged(ref, next.valueOrNull);
     });
 
     return MaterialApp.router(

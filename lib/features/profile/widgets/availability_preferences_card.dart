@@ -30,11 +30,11 @@ class AvailabilityPreferences {
   }
 
   Map<String, dynamic> toGoalsPatch() => {
-        'max_shifts_per_week': maxShiftsPerWeek,
-        'travel_distance_miles': travelDistanceMiles,
-        'advance_notice_days': advanceNoticeDays,
-        'ramadan_mode': ramadanMode,
-      };
+    'max_shifts_per_week': maxShiftsPerWeek,
+    'travel_distance_miles': travelDistanceMiles,
+    'advance_notice_days': advanceNoticeDays,
+    'ramadan_mode': ramadanMode,
+  };
 
   static AvailabilityPreferences fromGoals(Map<String, dynamic>? goals) {
     if (goals == null) return const AvailabilityPreferences();
@@ -85,8 +85,7 @@ class AvailabilityPreferencesCard extends StatelessWidget {
               value: prefs.maxShiftsPerWeek,
               items: _maxShiftOptions,
               labelBuilder: (v) => '$v',
-              onChanged: (v) =>
-                  onChanged(prefs.copyWith(maxShiftsPerWeek: v)),
+              onChanged: (v) => onChanged(prefs.copyWith(maxShiftsPerWeek: v)),
             ),
           ),
           _divider(),
@@ -106,9 +105,9 @@ class AvailabilityPreferencesCard extends StatelessWidget {
             child: _PrefDropdown<int>(
               value: prefs.advanceNoticeDays,
               items: _noticeOptions,
-              labelBuilder: (v) => v == 0 ? 'Same day' : '$v day${v == 1 ? '' : 's'}',
-              onChanged: (v) =>
-                  onChanged(prefs.copyWith(advanceNoticeDays: v)),
+              labelBuilder: (v) =>
+                  v == 0 ? 'Same day' : '$v day${v == 1 ? '' : 's'}',
+              onChanged: (v) => onChanged(prefs.copyWith(advanceNoticeDays: v)),
             ),
           ),
           _divider(),
@@ -153,9 +152,9 @@ class AvailabilityPreferencesCard extends StatelessWidget {
   }
 
   Widget _divider() => Divider(
-        height: 1,
-        color: KhidmahColors.cardBorder.withValues(alpha: 0.6),
-      );
+    height: 1,
+    color: KhidmahColors.cardBorder.withValues(alpha: 0.6),
+  );
 }
 
 class _PrefRow extends StatelessWidget {
@@ -210,6 +209,8 @@ class _PrefDropdown<T> extends StatelessWidget {
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
+          borderRadius: BorderRadius.circular(16),
+          dropdownColor: Colors.white,
           value: value,
           isDense: true,
           style: GoogleFonts.outfit(
@@ -219,10 +220,7 @@ class _PrefDropdown<T> extends StatelessWidget {
           ),
           items: items
               .map(
-                (v) => DropdownMenuItem(
-                  value: v,
-                  child: Text(labelBuilder(v)),
-                ),
+                (v) => DropdownMenuItem(value: v, child: Text(labelBuilder(v))),
               )
               .toList(),
           onChanged: (v) {

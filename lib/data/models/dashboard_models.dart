@@ -45,8 +45,7 @@ class UpcomingShift {
   final DateTime? occurrenceEndTime;
   final OpportunitySummary opportunity;
 
-  DateTime get effectiveStart =>
-      occurrenceStartTime ?? opportunity.startTime;
+  DateTime get effectiveStart => occurrenceStartTime ?? opportunity.startTime;
 
   DateTime get effectiveEnd => occurrenceEndTime ?? opportunity.endTime;
 

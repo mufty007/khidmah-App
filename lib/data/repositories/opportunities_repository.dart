@@ -9,10 +9,14 @@ class OpportunitiesRepository {
   final SupabaseClient _client;
   final VolunteerIdentityRepository _identity;
 
-  Future<({List<OpportunityItem> items, DiscoverStats stats})> fetchDiscover() async {
+  Future<({List<OpportunityItem> items, DiscoverStats stats})>
+  fetchDiscover() async {
     final identity = await _identity.fetch();
     if (identity == null) {
-      return (items: <OpportunityItem>[], stats: const DiscoverStats(available: 0, signedUp: 0, urgent: 0));
+      return (
+        items: <OpportunityItem>[],
+        stats: const DiscoverStats(available: 0, signedUp: 0, urgent: 0),
+      );
     }
 
     final oppsRes = await _client
@@ -79,34 +83,40 @@ class OpportunitiesRepository {
       }
       if (isUrgent && !isPast) urgent++;
 
-      items.add(OpportunityItem(
-        id: id,
-        title: o['title'] as String? ?? 'Opportunity',
-        description: o['description'] as String?,
-        location: o['location'] as String?,
-        startTime: DateTime.parse(o['start_time'] as String),
-        endTime: end,
-        organizationId: o['organization_id'] as String?,
-        organizationName: org?['name'] as String? ?? 'Organization',
-        departmentId: o['department_id'] as String?,
-        departmentName: dept?['name'] as String?,
-        status: o['status'] as String? ?? 'published',
-        isRecurring: o['is_recurring'] == true,
-        recurrencePattern: o['recurrence_pattern'] as Map<String, dynamic>?,
-        volunteersNeeded: (o['volunteers_needed'] as num?)?.toInt(),
-        isUrgent: isUrgent,
-        signupCount: signupCount,
-        mySignupId: my?['id'] as String?,
-        mySignupStatus: my?['status'] as String?,
-        genderPreference: o['gender_preference'] as String?,
-        minAge: (o['min_age'] as num?)?.toInt(),
-        maxAge: (o['max_age'] as num?)?.toInt(),
-      ));
+      items.add(
+        OpportunityItem(
+          id: id,
+          title: o['title'] as String? ?? 'Opportunity',
+          description: o['description'] as String?,
+          location: o['location'] as String?,
+          startTime: DateTime.parse(o['start_time'] as String),
+          endTime: end,
+          organizationId: o['organization_id'] as String?,
+          organizationName: org?['name'] as String? ?? 'Organization',
+          departmentId: o['department_id'] as String?,
+          departmentName: dept?['name'] as String?,
+          status: o['status'] as String? ?? 'published',
+          isRecurring: o['is_recurring'] == true,
+          recurrencePattern: o['recurrence_pattern'] as Map<String, dynamic>?,
+          volunteersNeeded: (o['volunteers_needed'] as num?)?.toInt(),
+          isUrgent: isUrgent,
+          signupCount: signupCount,
+          mySignupId: my?['id'] as String?,
+          mySignupStatus: my?['status'] as String?,
+          genderPreference: o['gender_preference'] as String?,
+          minAge: (o['min_age'] as num?)?.toInt(),
+          maxAge: (o['max_age'] as num?)?.toInt(),
+        ),
+      );
     }
 
     return (
       items: items,
-      stats: DiscoverStats(available: available, signedUp: signedUp, urgent: urgent),
+      stats: DiscoverStats(
+        available: available,
+        signedUp: signedUp,
+        urgent: urgent,
+      ),
     );
   }
 
@@ -117,7 +127,8 @@ class OpportunitiesRepository {
     final identity = await _identity.fetch();
     if (identity == null) throw Exception('Not signed in');
 
-    final volId = identity.volunteerProfileId ??
+    final volId =
+        identity.volunteerProfileId ??
         await _identity.ensureVolunteerProfile(identity.profileId);
 
     if (opportunity.organizationId != null) {
@@ -188,14 +199,20 @@ class OpportunitiesRepository {
     final list = List<Map<String, dynamic>>.from(signups as List);
     if (list.isEmpty) return;
 
-    await _client.from('leave_requests').insert(
-      list.map((s) => {
-        'volunteer_signup_id': s['id'],
-        'volunteer_profile_id': identity.volunteerProfileId,
-        'reason': 'Volunteer requested cancellation',
-        'status': 'pending',
-      }).toList(),
-    );
+    await _client
+        .from('leave_requests')
+        .insert(
+          list
+              .map(
+                (s) => {
+                  'volunteer_signup_id': s['id'],
+                  'volunteer_profile_id': identity.volunteerProfileId,
+                  'reason': 'Volunteer requested cancellation',
+                  'status': 'pending',
+                },
+              )
+              .toList(),
+        );
   }
 
   Future<OpportunityItem?> fetchById(String opportunityId) async {
@@ -268,7 +285,9 @@ class OpportunitiesRepository {
     final id = o['id'] as String;
     final countsRes = await _client.rpc(
       'get_opportunity_signup_counts',
-      params: {'opportunity_ids': [id]},
+      params: {
+        'opportunity_ids': [id],
+      },
     );
     var signupCount = 0;
     for (final row in List<Map<String, dynamic>>.from(countsRes as List)) {
@@ -321,9 +340,9 @@ class OpportunitiesRepository {
     String? gender,
     String? dateOfBirth,
   }) async {
-    await _client.from('profiles').update({
-      'gender': ?gender,
-      'date_of_birth': ?dateOfBirth,
-    }).eq('id', profileId);
+    await _client
+        .from('profiles')
+        .update({'gender': ?gender, 'date_of_birth': ?dateOfBirth})
+        .eq('id', profileId);
   }
 }

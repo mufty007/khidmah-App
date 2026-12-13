@@ -308,7 +308,9 @@ class OrganizationFindCard extends StatelessWidget {
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: KhidmahColors.discoverTextMuted.withValues(alpha: 0.55),
+                  color: KhidmahColors.discoverTextMuted.withValues(
+                    alpha: 0.55,
+                  ),
                   size: 22,
                 ),
               ],
@@ -356,15 +358,15 @@ class _OrgAvatar extends StatelessWidget {
   }
 
   Widget _initial() => Center(
-        child: Text(
-          initial,
-          style: GoogleFonts.outfit(
-            fontSize: size * 0.38,
-            fontWeight: FontWeight.w800,
-            color: textColor ?? Colors.white,
-          ),
-        ),
-      );
+    child: Text(
+      initial,
+      style: GoogleFonts.outfit(
+        fontSize: size * 0.38,
+        fontWeight: FontWeight.w800,
+        color: textColor ?? Colors.white,
+      ),
+    ),
+  );
 }
 
 class _StatChip extends StatelessWidget {

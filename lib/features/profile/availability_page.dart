@@ -35,10 +35,7 @@ class _AvailabilityPageState extends ConsumerState<AvailabilityPage> {
       _slotKeys,
     );
     for (final day in weekdayKeys) {
-      _grid.putIfAbsent(
-        day,
-        () => {for (final s in _slotKeys) s: false},
-      );
+      _grid.putIfAbsent(day, () => {for (final s in _slotKeys) s: false});
     }
     final goals = data['goals'] as Map<String, dynamic>?;
     _prefs = AvailabilityPreferences.fromGoals(goals);
@@ -59,21 +56,21 @@ class _AvailabilityPageState extends ConsumerState<AvailabilityPage> {
     if (_volunteerProfileId == null || _saving) return;
     setState(() => _saving = true);
     try {
-      await ref.read(shiftsRepositoryProvider).saveAvailabilityAndPreferences(
+      await ref
+          .read(shiftsRepositoryProvider)
+          .saveAvailabilityAndPreferences(
             volunteerProfileId: _volunteerProfileId!,
             availability: Map<String, dynamic>.from(
-              _grid.map(
-                (k, v) => MapEntry(k, Map<String, dynamic>.from(v)),
-              ),
+              _grid.map((k, v) => MapEntry(k, Map<String, dynamic>.from(v))),
             ),
             goalsPatch: _prefs.toGoalsPatch(),
             blackoutDates: _blackoutDates,
           );
       ref.invalidate(availabilityProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Availability saved')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Availability saved')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

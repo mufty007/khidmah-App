@@ -46,7 +46,9 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
-      setState(() => _error = 'Couldn’t update your password. Please try again.');
+      setState(
+        () => _error = 'Couldn’t update your password. Please try again.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }

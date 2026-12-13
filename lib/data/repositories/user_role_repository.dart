@@ -55,9 +55,11 @@ class UserRoleRepository {
       isSuperAdmin: isSuperAdmin,
       isAdmin: isSuperAdmin || isAdmin,
       isCoordinator: !isSuperAdmin && !isAdmin && isCoordinator,
-      isVolunteer: roleList.contains('volunteer') ||
+      isVolunteer:
+          roleList.contains('volunteer') ||
           (!isSuperAdmin && !isAdmin && !isCoordinator),
-      organizationId: adminRole?['organization_id'] as String? ??
+      organizationId:
+          adminRole?['organization_id'] as String? ??
           coordRole?['organization_id'] as String?,
       departmentId: coordRole?['department_id'] as String?,
     );

@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/router/notification_links.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
 import 'package:khidmah/core/utils/notification_grouping.dart';
 import 'package:khidmah/data/repositories/notifications_repository.dart';
 import 'package:khidmah/features/notifications/widgets/notification_detail_sheet.dart';
-import 'package:khidmah/features/notifications/widgets/notification_row.dart';
-import 'package:khidmah/features/notifications/widgets/notifications_filter_chips.dart';
-import 'package:khidmah/features/profile/widgets/profile_settings_sheet.dart';
-import 'package:khidmah/features/shared/widgets/khidmah_empty_state.dart';
-import 'package:khidmah/features/shared/widgets/khidmah_page_scaffold.dart';
+import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
+/// Shift updates, points and social notifications, grouped by day.
 class NotificationsPage extends ConsumerStatefulWidget {
-  const NotificationsPage({super.key});
+  const NotificationsPage({super.key, this.backLabel = 'Back'});
+
+  final String backLabel;
 
   @override
   ConsumerState<NotificationsPage> createState() => _NotificationsPageState();
@@ -23,152 +23,194 @@ class NotificationsPage extends ConsumerStatefulWidget {
 class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   InboxCategoryFilter _filter = InboxCategoryFilter.all;
 
-  List<AppNotification> _applyFilter(List<AppNotification> list) {
-    if (_filter == InboxCategoryFilter.all) return list;
-    return list
-        .where((n) => inboxCategoryForNotification(n) == _filter)
-        .toList();
+  Future<void> _markAll() async {
+    await ref.read(notificationsRepositoryProvider).markAllRead();
+    ref.invalidate(notificationsProvider);
   }
 
   @override
   Widget build(BuildContext context) {
     final notifs = ref.watch(notificationsProvider);
-    final profile = ref.watch(profileDataProvider);
+    final list = notifs.valueOrNull ?? const <AppNotification>[];
+    final unread = list.where((n) => !n.isRead).length;
+    final filtered = _filter == InboxCategoryFilter.all
+        ? list
+        : list
+              .where((n) => inboxCategoryForNotification(n) == _filter)
+              .toList();
 
-    return notifs.when(
-      loading: () => const KhidmahPageScaffold(
-        title: 'Notifications',
-        body: Center(
-          child: CircularProgressIndicator(color: KhidmahColors.primary),
+    return NfPage(
+      backLabel: widget.backLabel,
+      title: 'Notifications',
+      actions: [
+        if (unread > 0)
+          NfLink(label: 'Mark all read', chevron: false, onTap: _markAll),
+      ],
+      titleTrailing: NfCircleButton(
+        icon: Icons.tune_rounded,
+        tooltip: 'Notification settings',
+        onTap: () => context.push('/profile/settings'),
+      ),
+      onRefresh: () async {
+        ref.invalidate(notificationsProvider);
+        await ref.read(notificationsProvider.future);
+      },
+      children: [
+        const SizedBox(height: 16),
+        NfFullBleed(
+          child: NfChipBar(
+            labels: const ['All', 'Shifts', 'Points', 'Social'],
+            selected: _filter.index,
+            onSelected: (i) =>
+                setState(() => _filter = InboxCategoryFilter.values[i]),
+          ),
         ),
-      ),
-      error: (e, _) => KhidmahPageScaffold(
-        title: 'Notifications',
-        body: Center(child: Text('Error: $e')),
-      ),
-      data: (list) {
-        final filtered = _applyFilter(list);
-        final unread = list.where((n) => !n.isRead).length;
-        final sections = groupNotificationsByDate(filtered);
-
-        return KhidmahPageScaffold(
-          title: 'Notifications',
-          trailing: TextButton(
-            onPressed: profile.hasValue
-                ? () => showNotificationPrefsSheet(
-                      context,
-                      ref,
-                      data: profile.requireValue,
-                    )
-                : null,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Settings',
-                  style: GoogleFonts.outfit(
-                    fontWeight: FontWeight.w600,
-                    color: KhidmahColors.discoverNavy,
+        ...notifs.when(
+          loading: () => [
+            const Padding(
+              padding: EdgeInsets.only(top: 60),
+              child: NfLoading(),
+            ),
+          ],
+          error: (_, _) => [
+            const SizedBox(height: 24),
+            NfError(onRetry: () => ref.invalidate(notificationsProvider)),
+          ],
+          data: (_) {
+            if (filtered.isEmpty) {
+              return [
+                const SizedBox(height: 24),
+                const NfCard(
+                  child: NfEmpty(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'You’re all caught up',
+                    message:
+                        'Shift reminders, points and kudos will show up here.',
                   ),
                 ),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: KhidmahColors.discoverNavy,
+              ];
+            }
+            return [
+              for (final section in groupNotificationsByDate(filtered)) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+                  child: Text(
+                    section.label.toUpperCase(),
+                    style: NfType.overline(),
+                  ),
+                ),
+                NfListCard(
+                  children: [
+                    for (final n in section.items)
+                      _NotificationTile(
+                        n: n,
+                        onTap: () =>
+                            showNotificationDetailSheet(context, ref, n),
+                      ),
+                  ],
                 ),
               ],
-            ),
-          ),
-          headerFooter: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            ];
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _NotificationTile extends StatelessWidget {
+  const _NotificationTile({required this.n, required this.onTap});
+  final AppNotification n;
+  final VoidCallback onTap;
+
+  KhidmahTone get _tone => switch (inboxCategoryForNotification(n)) {
+    InboxCategoryFilter.shifts => KhidmahTone.green,
+    InboxCategoryFilter.points => KhidmahTone.amber,
+    InboxCategoryFilter.social => KhidmahTone.rose,
+    InboxCategoryFilter.all => KhidmahTone.violet,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final local = n.createdAt.toLocal();
+    final now = DateTime.now();
+    final sameDay =
+        local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    final time = sameDay
+        ? DateFormat('h:mm a').format(local)
+        : DateFormat('MMM d').format(local);
+    final body = formatNotificationMessage(n.message);
+
+    return Material(
+      color: n.isRead ? Colors.white : const Color(0xFFFBFAFE),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              NotificationsFilterChips(
-                selected: _filter,
-                onSelected: (f) => setState(() => _filter = f),
+              NfIconTile(
+                icon: notificationIconForType(n.type),
+                tone: _tone,
+                radius: 13,
               ),
-              if (unread > 0) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () async {
-                      await ref
-                          .read(notificationsRepositoryProvider)
-                          .markAllRead();
-                      ref.invalidate(notificationsProvider);
-                    },
-                    child: Text(
-                      'Mark all read',
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: KhidmahColors.discoverNavy,
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      n.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: NfType.rowTitle().copyWith(
+                        fontWeight: n.isRead
+                            ? FontWeight.w600
+                            : FontWeight.w700,
                       ),
                     ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          body: RefreshIndicator(
-            color: KhidmahColors.primary,
-            onRefresh: () async => ref.invalidate(notificationsProvider),
-            child: filtered.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    children: const [
-                      KhidmahEmptyState(
-                        icon: Icons.notifications_outlined,
-                        title: 'No notifications',
-                        subtitle: 'You are all caught up.',
+                    if (body.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        body,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: NfType.meta(),
                       ),
                     ],
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    children: [
-                      for (final section in sections) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8, bottom: 8),
-                          child: Text(
-                            section.label,
-                            style: GoogleFonts.outfit(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.2,
-                              color: KhidmahColors.muted,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: KhidmahColors.cardBorder),
-                          ),
-                          child: Column(
-                            children: List.generate(section.items.length, (i) {
-                              final n = section.items[i];
-                              return NotificationRow(
-                                notification: n,
-                                showDivider: i < section.items.length - 1,
-                                onTap: () => showNotificationDetailSheet(
-                                  context,
-                                  ref,
-                                  n,
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                      ],
-                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    time,
+                    style: NfType.meta(
+                      size: 12,
+                    ).copyWith(fontWeight: FontWeight.w600),
                   ),
+                  if (!n.isRead) ...[
+                    const SizedBox(height: 7),
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(
+                        color: KhidmahColors.amber,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

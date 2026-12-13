@@ -162,11 +162,7 @@ const _dayShort = {
   'sunday': 'Sun',
 };
 
-const _slotShort = {
-  'am': 'morning',
-  'pm': 'afternoon',
-  'evening': 'evening',
-};
+const _slotShort = {'am': 'morning', 'pm': 'afternoon', 'evening': 'evening'};
 
 String formatAvailabilityWindowsSummary(Map<String, Map<String, bool>> grid) {
   var count = 0;
@@ -174,7 +170,10 @@ String formatAvailabilityWindowsSummary(Map<String, Map<String, bool>> grid) {
 
   for (final day in weekdayKeys) {
     final slots = grid[day] ?? {};
-    final active = slots.entries.where((e) => e.value).map((e) => e.key).toList();
+    final active = slots.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toList();
     if (active.isEmpty) continue;
 
     count += active.length;

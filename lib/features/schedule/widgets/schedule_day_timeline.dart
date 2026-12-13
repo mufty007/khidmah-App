@@ -13,13 +13,12 @@ DateTime startOfWeekSunday(DateTime d) {
 }
 
 List<DateTime> weekDaysFromSunday(DateTime weekStartSunday) {
-  return List.generate(
-    7,
-    (i) => weekStartSunday.add(Duration(days: i)),
-  );
+  return List.generate(7, (i) => weekStartSunday.add(Duration(days: i)));
 }
 
-Map<DateTime, List<UpcomingShift>> groupShiftsByDay(List<UpcomingShift> shifts) {
+Map<DateTime, List<UpcomingShift>> groupShiftsByDay(
+  List<UpcomingShift> shifts,
+) {
   final map = <DateTime, List<UpcomingShift>>{};
   for (final s in shifts) {
     final day = dateOnly(s.effectiveStart);
@@ -51,8 +50,8 @@ class ScheduleDayTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = weekDays ??
-        (shiftsByDay.keys.toList()..sort((a, b) => a.compareTo(b)));
+    final days =
+        weekDays ?? (shiftsByDay.keys.toList()..sort((a, b) => a.compareTo(b)));
 
     if (days.isEmpty) {
       return const SizedBox.shrink();

@@ -1,3 +1,4 @@
+import 'package:khidmah/features/shared/widgets/nightfall.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -136,13 +137,17 @@ class OrganizationsPage extends ConsumerWidget {
                       ),
                     ),
                   ],
-                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: nfScrollBottom(context)),
+                  ),
                   SliverToBoxAdapter(
                     child: OrganizationFindCard(
                       onTap: () => context.push('/discover'),
                     ),
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: nfScrollBottom(context)),
+                  ),
                 ],
               ],
             ),
