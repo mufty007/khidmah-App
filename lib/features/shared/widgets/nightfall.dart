@@ -2018,7 +2018,7 @@ class NfNotice extends StatelessWidget {
   }
 }
 
-/// The Khidmah mark: amber rounded square with an eight-point star.
+/// The Khidmah mark: navy rounded square with orange hands cradling a white heart.
 class NfLogo extends StatelessWidget {
   const NfLogo({super.key, this.size = 60});
   final double size;
@@ -2029,58 +2029,28 @@ class NfLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: KhidmahColors.amber,
-        borderRadius: BorderRadius.circular(size * .3),
+        borderRadius: BorderRadius.circular(size * .22),
         boxShadow: [
           BoxShadow(
-            color: KhidmahColors.amber.withValues(alpha: .55),
-            blurRadius: 30,
-            spreadRadius: -8,
+            color: const Color(0xFF1A1635).withValues(alpha: .45),
+            blurRadius: 28,
+            spreadRadius: -6,
             offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: CustomPaint(painter: _StarPainter()),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * .22),
+        child: Image.asset(
+          'assets/khidmah-icon.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
     );
   }
-}
-
-class _StarPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final outer = size.width * .3;
-    final inner = outer * .55;
-    final path = Path();
-    for (var i = 0; i < 16; i++) {
-      final r = i.isEven ? outer : inner;
-      final a = -math.pi / 2 + i * math.pi / 8;
-      final p = c + Offset(math.cos(a) * r, math.sin(a) * r);
-      if (i == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
-      }
-    }
-    path.close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = KhidmahColors.onAmber
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = KhidmahColors.onAmber
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = size.width * .03,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Big ring with an icon in the middle, used on success screens.

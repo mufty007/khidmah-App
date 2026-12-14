@@ -61,15 +61,14 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
 
-# App icon source: assets/khidmah-icon.svg
-# Regenerate PNG: npx @resvg/resvg-js-cli assets/khidmah-icon.svg assets/khidmah-icon.png --fit-width 1024
+# App icon source: assets/khidmah-icon.png
 # Then: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
   image_path: assets/khidmah-icon.png
-  adaptive_icon_background: "#0A0D5C"
+  adaptive_icon_background: "#1A1635"
   adaptive_icon_foreground: assets/khidmah-icon.png
   web:
     generate: true
@@ -90,6 +89,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/khidmah-icon.png
     - assets/google_logo.svg
     # Outfit is bundled so text looks right offline and on first launch
     # (google_fonts finds these by file name; runtime fetching is off).

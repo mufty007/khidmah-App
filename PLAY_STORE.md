@@ -29,14 +29,15 @@ It writes `build\app\outputs\bundle\release\app-release.aab`.
 
 ## Before the first upload
 
-1. **Deploy the account-deletion function.** Until it is live, Settings →
-   Delete account shows an error, and Google checks that deletion works.
+1. **Test account deletion with a throwaway account.** The `delete-account`
+   function was deployed on 2026-12-13 (JWT verification on). Sign up with a
+   spare email, then Settings → Delete account, and check you land on the
+   login screen and can't sign back in. After you change the function,
+   redeploy with:
 
    ```powershell
-   npx supabase functions deploy delete-account --project-ref asyiroquvrvbixhnxwbx
+   npx supabase functions deploy delete-account --remote=asyiroquvrvbixhnxwbx
    ```
-
-   Then test it with a throwaway account (not your real one).
 
 2. **Back up the upload key.** Copy `android/key.properties` and
    `android/app/upload-keystore.jks` into a password manager. Every future
