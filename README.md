@@ -28,6 +28,14 @@ In Cursor/VS Code, `.vscode/settings.json` passes `--dart-define-from-file=lib/c
 flutter run --dart-define-from-file=lib/core/config/env.json
 ```
 
+### Building inside OneDrive
+
+OneDrive locks files in `build/` while Gradle replaces them ("Unable to delete directory ... packageDebugResources"). Here `build` is a link to a folder outside OneDrive. If it disappears (e.g. after `flutter clean`), recreate it in PowerShell from the project folder:
+
+```powershell
+Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\khidmah-build" | Out-Null; New-Item -ItemType Junction -Path build -Target "$env:LOCALAPPDATA\khidmah-build"
+```
+
 ## Release (Google Play)
 
 Run `./build_release.ps1` to build `build/app/outputs/bundle/release/app-release.aab`.
