@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:khidmah/features/shared/widgets/khidmah_html.dart';
 import 'package:intl/intl.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/router/notification_links.dart';
@@ -45,7 +45,7 @@ Future<void> showNotificationDetailSheet(
             ),
       children: [
         if (isHtml)
-          HtmlWidget(notification.message, textStyle: body)
+          KhidmahHtml(notification.message, textStyle: body)
         else
           Text(formatNotificationMessage(notification.message), style: body),
       ],

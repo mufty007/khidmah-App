@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- Play Store feature graphic: 1024x500. Keep key content inside the
+     centre; Play may crop the edges or overlay a play button. -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700;800&display=block" rel="stylesheet">
+<style>
+html,body{margin:0;width:1024px;height:500px;overflow:hidden}
+body{background:radial-gradient(120% 140% at 78% 50%,#3a2c86 0%,#261D4D 38%,#1C1538 70%);font-family:Outfit,sans-serif;position:relative}
+.stars i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.55}
+.moon{position:absolute;right:120px;top:70px;width:360px;height:360px;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,rgba(255,178,62,.18),rgba(255,178,62,0) 68%)}
+.wrap{position:absolute;inset:0;display:flex;align-items:center;padding:0 96px;gap:56px}
+.mark{width:188px;height:188px;border-radius:44px;background:#0A0D5C;flex:none;
+  box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 0 1px rgba(185,174,234,.18)}
+.mark svg{width:188px;height:188px;display:block}
+h1{margin:0;color:#fff;font-weight:800;font-size:92px;letter-spacing:-2.5px;line-height:1}
+p{margin:18px 0 0;color:#B9AEEA;font-size:31px;font-weight:500;line-height:1.3;max-width:560px}
+p b{color:#FFB23E;font-weight:700}
+</style></head><body>
+<div class="stars">
+<i style="left:62px;top:48px"></i><i style="left:210px;top:420px;opacity:.3"></i>
+<i style="left:470px;top:36px;opacity:.35"></i><i style="left:640px;top:452px"></i>
+<i style="left:930px;top:60px"></i><i style="left:980px;top:300px;opacity:.3"></i>
+<i style="left:860px;top:440px;opacity:.4"></i><i style="left:330px;top:470px;opacity:.25"></i>
+<i style="left:780px;top:24px;opacity:.3"></i><i style="left:24px;top:300px;opacity:.3"></i>
+</div>
+<div class="moon"></div>
+<div class="wrap">
+  <div class="mark"><svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(4 4) scale(.8)"><path d="M26.3332 5.91675C31.1657 5.91675 35.0832 9.62811 35.0832 14.2062C35.0832 15.5772 34.805 17.0184 34.2487 18.5299L31.9162 16.2039C32.0577 15.6135 32.139 15.0457 32.1606 14.5013L32.1666 14.2062C32.1666 11.2752 29.5891 8.83337 26.3332 8.83337C25.2232 8.83337 24.1691 9.11843 23.2628 9.6383L19.1796 13.5738C18.6101 14.1433 18.6101 15.0667 19.1796 15.6362C19.7491 16.2057 20.6725 16.2057 21.242 15.6362L25.1997 11.5202L27.1849 13.5321L32.8156 19.1625C34.5242 20.871 34.5242 23.6412 32.8156 25.3497C32.2689 25.8964 31.6135 26.2682 30.9189 26.465L30.8468 26.4838C31.153 27.8903 30.7593 29.4186 29.6659 30.512C28.5403 31.6376 26.9541 32.0216 25.5142 31.6642C25.3166 32.3405 24.9482 32.964 24.4111 33.4534C22.8765 34.8518 20.6348 34.9814 18.9561 33.7551L18.6976 33.5307L17.5621 32.5122C9.79836 25.4295 5.9165 19.3275 5.9165 14.2062C5.9165 9.62805 9.83404 5.91675 14.6666 5.91675C16.9082 5.91675 18.953 6.71532 20.5011 8.02857C22.0481 6.71484 24.0922 5.91675 26.3332 5.91675ZM14.6666 8.83337C11.4107 8.83337 8.83319 11.2752 8.83319 14.2062C8.83319 18.3054 12.3132 23.7758 19.5096 30.3409L20.1644 30.9286C20.7414 31.5107 21.8093 31.9616 22.4301 31.363C22.9939 30.8193 22.9362 30.0628 22.494 29.5019L21.5938 28.5836L18.2239 25.2137L18.1619 25.1592L20.2488 23.0709L23.2695 26.135L24.4111 27.2761C24.4886 27.3536 24.563 27.434 24.6343 27.5173L25.3629 28.2597C26.1222 29.0191 27.0636 29.0472 27.6331 28.4777C28.2026 27.9082 28.1846 26.9567 27.4253 26.1973L23.9373 22.6582L22.3007 21.0205L24.3627 18.9569L25.4177 20.0123C25.5246 20.1008 25.6272 20.1943 25.7253 20.2925L27.0553 21.6519L28.6909 23.2873C29.2604 23.8568 30.1837 23.8568 30.7532 23.2873C31.3228 22.7178 31.3228 21.7944 30.7532 21.2249L25.2643 15.7371L23.3044 17.6986C21.5958 19.4071 18.8258 19.4071 17.1172 17.6986C15.4087 15.99 15.4087 13.2199 17.1172 11.5114L18.4816 10.1459L18.3408 10.0346C17.314 9.26485 16.0322 8.83337 14.6666 8.83337Z" fill="white"/></g></svg></div>
+  <div>
+    <h1>Khidmah</h1>
+    <p>Volunteer for your masjid. Find shifts, check in, and <b>see every hour count.</b></p>
+  </div>
+</div>
+</body></html>

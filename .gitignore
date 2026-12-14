@@ -53,3 +53,6 @@ lib/core/config/env.json
 
 # Supabase CLI scratch
 supabase/.temp/
+
+# Raw phone screenshots for the store listing (may show personal details)
+store/raw/

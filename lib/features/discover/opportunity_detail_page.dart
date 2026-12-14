@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:khidmah/features/shared/widgets/khidmah_html.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khidmah/core/providers/app_providers.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
@@ -390,7 +390,7 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: description.contains('<')
-                      ? HtmlWidget(description, textStyle: NfType.body())
+                      ? KhidmahHtml(description, textStyle: NfType.body())
                       : Text(description, style: NfType.body()),
                 ),
               if (eligibilityTags.isNotEmpty) ...[

@@ -16,16 +16,25 @@ Future<void> openOrganizationPublicPage(
     if (context.mounted) context.push('/discover');
     return;
   }
-  final uri = Uri.parse(url);
-  if (!await canLaunchUrl(uri)) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !await _openExternal(uri)) {
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Could not open browser')));
     }
-    return;
   }
-  await launchUrl(uri, mode: LaunchMode.externalApplication);
+}
+
+/// Opens [uri] outside the app. Tries the launch directly: on Android 11+
+/// `canLaunchUrl` reports false for web links unless the manifest declares
+/// matching `<queries>`, even when a browser is installed.
+Future<bool> _openExternal(Uri uri) async {
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
 }
 
 String formatCertificateDate(String? iso) {
@@ -72,15 +81,13 @@ Future<void> launchCertificateUrl(
     return;
   }
   final uri = Uri.tryParse(url);
-  if (uri == null || !await canLaunchUrl(uri)) {
+  if (uri == null || !await _openExternal(uri)) {
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Could not open link')));
     }
-    return;
   }
-  await launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 
 TextStyle certificateSectionTitleStyle() => GoogleFonts.outfit(

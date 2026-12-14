@@ -147,17 +147,6 @@ class ProfileRepository {
     };
   }
 
-  Map<String, dynamic> _mergeProfileMeta(
-    Map<String, dynamic> prefs, {
-    required String bio,
-    required String city,
-    required List<String> languages,
-  }) {
-    final map = Map<String, dynamic>.from(prefs);
-    map['profile_meta'] = {'bio': bio, 'city': city, 'languages': languages};
-    return map;
-  }
-
   Future<ProfileData> fetchProfile() async {
     final identity = await _identity.fetch();
     if (identity == null) throw Exception('Not signed in');
@@ -213,34 +202,90 @@ class ProfileRepository {
     );
   }
 
-  Future<void> saveProfile(ProfileData data) async {
-    final prefs = _mergeProfileMeta(
-      data.notificationPreferences,
-      bio: data.bio,
-      city: data.city,
-      languages: data.languages,
-    );
+  /// Fields shown on the public profile (Edit profile): name, bio, city,
+  /// spoken languages and skills. Touches nothing else, so an older copy of
+  /// the profile can never undo a change made on another screen.
+  Future<void> savePublicProfile({
+    required String profileId,
+    required String? volunteerProfileId,
+    required String fullName,
+    required String bio,
+    required String city,
+    required List<String> languages,
+    required List<String> skills,
+  }) async {
+    await _client
+        .from('profiles')
+        .update({'full_name': fullName})
+        .eq('id', profileId);
+    await setPreferences(profileId, {
+      'profile_meta': {'bio': bio, 'city': city, 'languages': languages},
+    });
+    if (volunteerProfileId != null) {
+      await saveSkills(volunteerProfileId, skills);
+    }
+  }
 
+  /// Private account details (Settings -> Account details). Blank text is
+  /// stored as null.
+  Future<void> saveAccountDetails({
+    required String profileId,
+    required String phone,
+    required String? gender,
+    required String? dateOfBirth,
+    required String emergencyName,
+    required String emergencyPhone,
+  }) async {
+    String? orNull(String v) => v.trim().isEmpty ? null : v.trim();
     await _client
         .from('profiles')
         .update({
-          'full_name': data.fullName,
-          'phone': data.phone,
-          'gender': data.gender,
-          'date_of_birth': data.dateOfBirth,
-          'preferred_language': data.language,
-          'emergency_contact_name': data.emergencyName,
-          'emergency_contact_phone': data.emergencyPhone,
-          'notification_preferences': prefs,
+          'phone': orNull(phone),
+          'gender': gender,
+          'date_of_birth': dateOfBirth,
+          'emergency_contact_name': orNull(emergencyName),
+          'emergency_contact_phone': orNull(emergencyPhone),
         })
-        .eq('id', data.profileId);
+        .eq('id', profileId);
+  }
 
-    if (data.volunteerProfileId != null) {
-      await _client
+  Future<void> saveSkills(String volunteerProfileId, List<String> skills) =>
+      _client
           .from('volunteer_profiles')
-          .update({'skills': data.skills})
-          .eq('id', data.volunteerProfileId!);
-    }
+          .update({'skills': skills})
+          .eq('id', volunteerProfileId);
+
+  Future<void> setPreferredLanguage(String profileId, String language) =>
+      _client
+          .from('profiles')
+          .update({'preferred_language': language})
+          .eq('id', profileId);
+
+  Future<void> _prefsQueue = Future.value();
+
+  /// Merges [changes] into `profiles.notification_preferences`.
+  ///
+  /// That JSON holds every settings toggle plus `profile_meta`, so it is
+  /// never written from a copy a screen loaded earlier: the latest map is
+  /// re-read and only [changes] are applied. Writes run one at a time so
+  /// quick successive toggles can't overwrite each other.
+  Future<void> setPreferences(String profileId, Map<String, dynamic> changes) {
+    final write = _prefsQueue.then((_) async {
+      final row = await _client
+          .from('profiles')
+          .select('notification_preferences')
+          .eq('id', profileId)
+          .single();
+      final current = _rowMap(row['notification_preferences']) ?? {};
+      await _client
+          .from('profiles')
+          .update({
+            'notification_preferences': {...current, ...changes},
+          })
+          .eq('id', profileId);
+    });
+    _prefsQueue = write.then((_) {}, onError: (_) {});
+    return write;
   }
 
   /// Uploads a new profile photo to the `avatars` bucket and stores its

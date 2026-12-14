@@ -160,14 +160,17 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     if (data == null) return;
     setState(() => _saving = true);
     try {
-      final updated = data.copyWith(
-        fullName: _nameCtrl.text.trim(),
-        bio: _bioCtrl.text.trim(),
-        city: _cityCtrl.text.trim(),
-        languages: _languages,
-        skills: _skills,
-      );
-      await ref.read(profileRepositoryProvider).saveProfile(updated);
+      await ref
+          .read(profileRepositoryProvider)
+          .savePublicProfile(
+            profileId: data.profileId,
+            volunteerProfileId: data.volunteerProfileId,
+            fullName: _nameCtrl.text.trim(),
+            bio: _bioCtrl.text.trim(),
+            city: _cityCtrl.text.trim(),
+            languages: _languages,
+            skills: _skills,
+          );
       ref.invalidate(profileDataProvider);
       ref.invalidate(headerProfileProvider);
       if (!mounted) return;
@@ -175,11 +178,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Profile saved')));
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      nfToast(
         context,
-      ).showSnackBar(SnackBar(content: Text('Could not save: $e')));
+        'Couldn’t save your profile. Check your connection and try again.',
+        error: true,
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

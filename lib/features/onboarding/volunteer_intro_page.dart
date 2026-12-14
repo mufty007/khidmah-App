@@ -77,16 +77,14 @@ class _VolunteerIntroPageState extends ConsumerState<VolunteerIntroPage> {
   Future<void> _saveAll() async {
     final repo = ref.read(profileRepositoryProvider);
     final profile = await ref.read(profileDataProvider.future);
-    final prefs = Map<String, dynamic>.from(profile.notificationPreferences)
-      ..['shift_reminders'] = _reminders
-      ..['prayer_alerts'] = _prayerAlerts
-      ..['ramadan_mode'] = _ramadanMode;
-    await repo.saveProfile(
-      profile.copyWith(
-        skills: _interests.toList(),
-        notificationPreferences: prefs,
-      ),
-    );
+    await repo.setPreferences(profile.profileId, {
+      'shift_reminders': _reminders,
+      'prayer_alerts': _prayerAlerts,
+      'ramadan_mode': _ramadanMode,
+    });
+    if (profile.volunteerProfileId != null) {
+      await repo.saveSkills(profile.volunteerProfileId!, _interests.toList());
+    }
 
     final vpId = profile.volunteerProfileId;
     if (vpId != null && _days.isNotEmpty && _slots.isNotEmpty) {

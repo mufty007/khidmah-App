@@ -1,4 +1,4 @@
-package com.example.khidmah
+package com.khidmahapp.volunteer
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:khidmah/features/shared/widgets/khidmah_html.dart';
 import 'package:intl/intl.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
@@ -142,7 +142,7 @@ class _EventRow extends StatelessWidget {
           ],
           if (description != null && description.trim().isNotEmpty)
             description.contains('<')
-                ? HtmlWidget(description, textStyle: NfType.body())
+                ? KhidmahHtml(description, textStyle: NfType.body())
                 : Text(description, style: NfType.body())
           else
             Text(

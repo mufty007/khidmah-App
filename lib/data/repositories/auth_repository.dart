@@ -48,6 +48,21 @@ class AuthRepository {
 
   Future<void> signOut() => _client.auth.signOut();
 
+  /// Permanently deletes the signed-in account through the `delete-account`
+  /// Edge Function (see supabase/functions/delete-account), then drops the
+  /// session on this phone. Throws if the server did not confirm deletion.
+  Future<void> deleteAccount() async {
+    final res = await _client.functions.invoke('delete-account');
+    final data = res.data;
+    if (data is! Map || data['deleted'] != true) {
+      throw Exception('Account deletion was not confirmed');
+    }
+    try {
+      // The login no longer exists on the server, so only clear it locally.
+      await _client.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+  }
+
   Future<void> handleDeepLink(Uri uri) async {
     await _client.auth.getSessionFromUrl(uri);
   }

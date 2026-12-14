@@ -28,6 +28,12 @@ In Cursor/VS Code, `.vscode/settings.json` passes `--dart-define-from-file=lib/c
 flutter run --dart-define-from-file=lib/core/config/env.json
 ```
 
+## Release (Google Play)
+
+Run `./build_release.ps1` to build `build/app/outputs/bundle/release/app-release.aab`.
+It needs `lib/core/config/env.json` and the upload key in `android/key.properties`.
+See [PLAY_STORE.md](PLAY_STORE.md) for the full checklist, Play Console answers and listing assets.
+
 ## Google OAuth
 
 1. Add `khidmah://login-callback` to Supabase Auth → URL Configuration → Redirect URLs.
