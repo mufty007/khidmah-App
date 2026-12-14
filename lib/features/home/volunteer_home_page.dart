@@ -190,8 +190,10 @@ class _Hero extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: 112,
+                // Grows with the label at large text sizes instead of
+                // clipping "WEEK STREAK".
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 112),
                   child: NfHeroCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

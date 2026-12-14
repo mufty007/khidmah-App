@@ -91,6 +91,9 @@ flutter:
 
   assets:
     - assets/google_logo.svg
+    # Outfit is bundled so text looks right offline and on first launch
+    # (google_fonts finds these by file name; runtime fetching is off).
+    - assets/google_fonts/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

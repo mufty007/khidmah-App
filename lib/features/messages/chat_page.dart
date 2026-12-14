@@ -37,16 +37,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   bool _uploading = false;
   bool _emojiOpen = false;
 
+  /// Kept from initState: `ref` can't be used in dispose().
+  late final MessagesRepository _repo = ref.read(messagesRepositoryProvider);
+
   @override
   void initState() {
     super.initState();
     _load();
-    ref
-        .read(messagesRepositoryProvider)
-        .subscribeThread(widget.conversationId, _load);
-    ref
-        .read(messagesRepositoryProvider)
-        .subscribeReactions(widget.conversationId, _loadReactions);
+    _repo.subscribeThread(widget.conversationId, _load);
+    _repo.subscribeReactions(widget.conversationId, _loadReactions);
     _focus.addListener(() {
       if (_focus.hasFocus && _emojiOpen) setState(() => _emojiOpen = false);
     });
@@ -55,7 +54,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   void dispose() {
-    ref.read(messagesRepositoryProvider).unsubscribeThread();
+    _repo.unsubscribeThread();
     _ctrl.dispose();
     _focus.dispose();
     super.dispose();
@@ -63,15 +62,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Future<void> _load() async {
     if (!mounted) return;
-    final repo = ref.read(messagesRepositoryProvider);
+    final repo = _repo;
+    final notifications = ref.read(notificationsRepositoryProvider);
     try {
       final msgs = await repo.fetchMessages(widget.conversationId);
       final reactions = await repo.fetchReactions(widget.conversationId);
       final detail =
           _detail ?? await repo.fetchConversationDetail(widget.conversationId);
-      await ref
-          .read(notificationsRepositoryProvider)
-          .markMessageNotificationsRead();
+      await notifications.markMessageNotificationsRead();
       if (!mounted) return;
       setState(() {
         _messages = msgs;
@@ -93,10 +91,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   Future<void> _loadReactions() async {
-    final reactions = await ref
-        .read(messagesRepositoryProvider)
-        .fetchReactions(widget.conversationId);
-    if (mounted) setState(() => _reactions = reactions);
+    if (!mounted) return;
+    try {
+      final reactions = await _repo.fetchReactions(widget.conversationId);
+      if (mounted) setState(() => _reactions = reactions);
+    } catch (_) {
+      // Realtime nudge only; the next full load catches up.
+    }
   }
 
   /// Sets my reaction to [emoji], or removes it if it's already my reaction.
@@ -119,7 +120,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     });
     HapticFeedback.selectionClick();
 
-    final repo = ref.read(messagesRepositoryProvider);
+    final repo = _repo;
     try {
       if (removing) {
         await repo.removeReaction(m.id);
@@ -222,9 +223,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      await ref
-          .read(messagesRepositoryProvider)
-          .sendMessage(conversationId: widget.conversationId, content: text);
+      await _repo.sendMessage(
+        conversationId: widget.conversationId,
+        content: text,
+      );
+      if (!mounted) return;
       _ctrl.clear();
       await _load();
     } catch (_) {
@@ -291,7 +294,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       final bytes = await file.readAsBytes();
       final name = file.name.toLowerCase();
       final ext = name.endsWith('.png') ? 'png' : 'jpg';
-      final repo = ref.read(messagesRepositoryProvider);
+      final repo = _repo;
       final url = await repo.uploadChatImage(
         conversationId: widget.conversationId,
         bytes: bytes,
