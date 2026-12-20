@@ -878,22 +878,25 @@ class NfCountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 18),
+      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
       height: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
       decoration: BoxDecoration(
         color: KhidmahColors.amber,
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: ring, width: 2),
       ),
-      child: Text(
-        count > 99 ? '99+' : '$count',
-        style: GoogleFonts.outfit(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w800,
-          color: KhidmahColors.onAmber,
-          height: 1,
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          count > 99 ? '99+' : '$count',
+          style: GoogleFonts.outfit(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w800,
+            color: KhidmahColors.onAmber,
+            height: 1,
+          ),
         ),
       ),
     );

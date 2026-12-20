@@ -7,8 +7,10 @@ import 'package:khidmah/core/theme/khidmah_colors.dart';
 import 'package:khidmah/data/models/onboarding_models.dart';
 import 'package:khidmah/features/shared/widgets/khidmah_html.dart';
 import 'package:khidmah/features/shared/widgets/nightfall.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// One training module: read the brief, then mark it complete for review.
+/// One training module: read the brief, open any linked material, then
+/// confirm completion so a coordinator can verify it.
 class TrainingDetailPage extends ConsumerStatefulWidget {
   const TrainingDetailPage({super.key, required this.moduleId});
 
@@ -19,15 +21,37 @@ class TrainingDetailPage extends ConsumerStatefulWidget {
 }
 
 class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
-  bool _acked = false;
+  bool _reviewed = false;
+  bool _finished = false;
   bool _saving = false;
+  TrainingModule? _fallback;
+  bool _fallbackTried = false;
+
+  Future<void> _loadFallback() async {
+    if (_fallbackTried) return;
+    _fallbackTried = true;
+    final module = await ref
+        .read(onboardingRepositoryProvider)
+        .fetchModule(widget.moduleId);
+    if (mounted) setState(() => _fallback = module);
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (mounted) {
+        nfToast(context, 'Couldn’t open that training link.', error: true);
+      }
+    }
+  }
 
   Future<void> _complete(TrainingModule module) async {
     if (_saving) return;
-    if (!_acked) {
+    if (!_reviewed || !_finished) {
       nfToast(
         context,
-        'Confirm that you finished this training first.',
+        'Confirm that you reviewed and finished this module.',
         error: true,
       );
       return;
@@ -73,7 +97,17 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
         for (final m in data.modules) {
           if (m.id == widget.moduleId) module = m;
         }
+        module ??= _fallback;
         if (module == null) {
+          if (!_fallbackTried) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _loadFallback(),
+            );
+            return const Scaffold(
+              backgroundColor: KhidmahColors.page,
+              body: NfLoading(),
+            );
+          }
           return NfPage(
             backLabel: 'Training',
             onBack: () => context.canPop()
@@ -94,6 +128,7 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
         final canAct = module.needsAction;
         final desc = module.description ?? '';
         final looksHtml = desc.contains('<');
+        final org = data.orgName(module.organizationId);
 
         return NfPage(
           backLabel: 'Training',
@@ -101,22 +136,7 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
               ? context.pop()
               : context.go('/profile/training'),
           title: module.name,
-          subtitle: data.orgName(module.organizationId),
-          bottomBar: canAct
-              ? SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: NfButton(
-                      label: module.status == TrainingStatus.expired
-                          ? 'Submit renewal'
-                          : 'Mark complete',
-                      loading: _saving,
-                      onPressed: () => _complete(module!),
-                    ),
-                  ),
-                )
-              : null,
+          subtitle: org,
           children: [
             const SizedBox(height: 16),
             NfCard(
@@ -141,11 +161,63 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
                 ],
               ),
             ),
+            const NfSectionHeader(title: 'What to do'),
+            NfListCard(
+              children: [
+                NfRow(
+                  leading: const NfIconTile(
+                    icon: Icons.menu_book_outlined,
+                    size: 40,
+                    radius: 12,
+                  ),
+                  title: '1. Review this module',
+                  subtitle: desc.isEmpty
+                      ? 'Read the notes from $org below.'
+                      : 'Read the training notes below.',
+                  chevron: false,
+                ),
+                if (module.resourceUrl != null)
+                  NfRow(
+                    leading: const NfIconTile(
+                      icon: Icons.open_in_new_rounded,
+                      tone: KhidmahTone.amber,
+                      size: 40,
+                      radius: 12,
+                    ),
+                    title: 'Open training material',
+                    subtitle: module.resourceUrl,
+                    onTap: () => _openUrl(module!.resourceUrl!),
+                  ),
+                NfRow(
+                  leading: const NfIconTile(
+                    icon: Icons.task_alt_rounded,
+                    tone: KhidmahTone.green,
+                    size: 40,
+                    radius: 12,
+                  ),
+                  title: '2. Finish the training',
+                  subtitle:
+                      'Complete any reading, video or in-person session your organization asked for.',
+                  chevron: false,
+                ),
+                NfRow(
+                  leading: const NfIconTile(
+                    icon: Icons.verified_outlined,
+                    size: 40,
+                    radius: 12,
+                  ),
+                  title: '3. Mark it complete',
+                  subtitle:
+                      'Tell us you’re done. A coordinator will verify it.',
+                  chevron: false,
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             NfCard(
               child: desc.isEmpty
                   ? Text(
-                      'Complete this training with your organization, then mark it done here. A coordinator will verify it.',
+                      '$org assigned this module. There isn’t a separate form to sign. Review any instructions they gave you, then mark the module complete here.',
                       style: NfType.body(size: 14.5),
                     )
                   : looksHtml
@@ -209,15 +281,34 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
             if (canAct) ...[
               const SizedBox(height: 8),
               CheckboxListTile(
-                value: _acked,
-                onChanged: (v) => setState(() => _acked = v ?? false),
+                value: _reviewed,
+                onChanged: (v) => setState(() => _reviewed = v ?? false),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 activeColor: KhidmahColors.night,
                 title: Text(
-                  'I finished this training and I’m ready for a coordinator to verify it.',
+                  'I reviewed this module.',
                   style: NfType.body(size: 13.5),
                 ),
+              ),
+              CheckboxListTile(
+                value: _finished,
+                onChanged: (v) => setState(() => _finished = v ?? false),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: KhidmahColors.night,
+                title: Text(
+                  'I finished the training and I’m ready for a coordinator to verify it.',
+                  style: NfType.body(size: 13.5),
+                ),
+              ),
+              const SizedBox(height: 8),
+              NfButton(
+                label: module.status == TrainingStatus.expired
+                    ? 'Submit renewal'
+                    : 'I’ve completed this module',
+                loading: _saving,
+                onPressed: () => _complete(module!),
               ),
             ],
           ],
@@ -227,7 +318,8 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
   }
 
   String _statusHelp(TrainingModule m) => switch (m.status) {
-    TrainingStatus.notStarted => 'Read the brief, then mark it complete.',
+    TrainingStatus.notStarted =>
+      'Review the steps below, then mark the module complete.',
     TrainingStatus.pending => 'A coordinator still needs to verify this.',
     TrainingStatus.completed => 'This module is verified.',
     TrainingStatus.expired => 'This training expired. Submit it again.',

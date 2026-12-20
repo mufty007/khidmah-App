@@ -326,7 +326,7 @@ class _Body extends ConsumerWidget {
           if (pending > 0) ...[
             const SizedBox(height: 8),
             NfCard(
-              onTap: () => context.push('/profile/onboarding'),
+              onTap: () => context.go('/profile/onboarding'),
               color: KhidmahColors.amberSoft,
               shadow: false,
               borderColor: KhidmahColors.amber.withValues(alpha: .45),

@@ -26,4 +26,24 @@ void main() {
     await tester.tap(find.text('More'));
     expect(tapped, 4);
   });
+
+  testWidgets('More badge stays a compact count, not a full tab fill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: VolunteerBottomNav(
+            currentIndex: 0,
+            moreBadge: 3,
+            onTap: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final badge = tester.getSize(find.text('3'));
+    expect(badge.width, lessThan(24));
+    expect(find.byIcon(Icons.grid_view_outlined), findsOneWidget);
+  });
 }

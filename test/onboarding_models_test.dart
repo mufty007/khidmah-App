@@ -87,4 +87,16 @@ void main() {
     expect(module.status, TrainingStatus.expired);
     expect(module.needsAction, isTrue);
   });
+
+  test('unknown completion status still lets the volunteer finish', () {
+    const module = TrainingModule(
+      id: 'm2',
+      organizationId: 'org-1',
+      name: 'Orientation',
+      completionId: 'c2',
+      completionStatus: 'assigned',
+    );
+    expect(module.status, TrainingStatus.notStarted);
+    expect(module.needsAction, isTrue);
+  });
 }

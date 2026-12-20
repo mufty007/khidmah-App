@@ -153,6 +153,7 @@ class TrainingModule {
     this.completedAt,
     this.expiresAt,
     this.verifiedBy,
+    this.resourceUrl,
   });
 
   final String id;
@@ -166,6 +167,7 @@ class TrainingModule {
   final DateTime? completedAt;
   final DateTime? expiresAt;
   final String? verifiedBy;
+  final String? resourceUrl;
 
   TrainingStatus get status {
     if (completionId == null) return TrainingStatus.notStarted;
@@ -174,7 +176,9 @@ class TrainingModule {
       return TrainingStatus.expired;
     }
     if (completionStatus == 'pending') return TrainingStatus.pending;
-    return TrainingStatus.completed;
+    if (completionStatus == 'completed') return TrainingStatus.completed;
+    // A leftover row with an unknown status still needs the volunteer to act.
+    return TrainingStatus.notStarted;
   }
 
   bool get needsAction =>
@@ -198,7 +202,12 @@ class TrainingModule {
       name: (module['name'] as String?)?.trim().isNotEmpty == true
           ? (module['name'] as String).trim()
           : 'Training',
-      description: (module['description'] as String?)?.trim(),
+      description: _firstText(module, const [
+        'description',
+        'content',
+        'body',
+        'instructions',
+      ]),
       requiredForSkills: skills is List
           ? skills.map((e) => e.toString()).where((s) => s.isNotEmpty).toList()
           : const [],
@@ -208,6 +217,13 @@ class TrainingModule {
       completedAt: _parseTime(completion?['completed_at']),
       expiresAt: _parseTime(completion?['expires_at']),
       verifiedBy: completion?['verified_by'] as String?,
+      resourceUrl: _firstText(module, const [
+        'resource_url',
+        'content_url',
+        'video_url',
+        'url',
+        'link',
+      ]),
     );
   }
 }
@@ -425,4 +441,12 @@ DateTime? _parseTime(dynamic value) {
   if (value == null) return null;
   if (value is DateTime) return value;
   return DateTime.tryParse(value.toString());
+}
+
+String? _firstText(Map<String, dynamic> map, List<String> keys) {
+  for (final key in keys) {
+    final value = map[key];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+  return null;
 }

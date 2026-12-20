@@ -379,7 +379,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     routes: [
                       GoRoute(
                         path: 'waiver/:waiverId',
-                        parentNavigatorKey: _rootNavigatorKey,
                         builder: (_, state) => WaiverSignPage(
                           waiverId: state.pathParameters['waiverId']!,
                         ),
@@ -392,7 +391,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     routes: [
                       GoRoute(
                         path: ':moduleId',
-                        parentNavigatorKey: _rootNavigatorKey,
                         builder: (_, state) => TrainingDetailPage(
                           moduleId: state.pathParameters['moduleId']!,
                         ),

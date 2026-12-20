@@ -24,6 +24,17 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
   bool _agreed = false;
   bool _saving = false;
   bool _seeded = false;
+  bool _waiverTried = false;
+  WaiverItem? _fallbackWaiver;
+
+  Future<void> _loadWaiver() async {
+    if (_waiverTried) return;
+    _waiverTried = true;
+    final waiver = await ref
+        .read(onboardingRepositoryProvider)
+        .fetchWaiver(widget.waiverId);
+    if (mounted) setState(() => _fallbackWaiver = waiver);
+  }
 
   @override
   void dispose() {
@@ -93,7 +104,15 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
         for (final w in data.waivers) {
           if (w.id == widget.waiverId) waiver = w;
         }
+        waiver ??= _fallbackWaiver;
         if (waiver == null) {
+          if (!_waiverTried) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => _loadWaiver());
+            return const Scaffold(
+              backgroundColor: KhidmahColors.page,
+              body: NfLoading(),
+            );
+          }
           return NfPage(
             backLabel: 'Onboarding',
             onBack: () => context.canPop()
@@ -131,19 +150,6 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
               : context.go('/profile/onboarding'),
           title: waiver.title,
           subtitle: data.orgName(waiver.organizationId),
-          bottomBar: signed
-              ? null
-              : SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: NfButton(
-                      label: 'Sign agreement',
-                      loading: _saving,
-                      onPressed: () => _sign(waiver!),
-                    ),
-                  ),
-                ),
           children: [
             const SizedBox(height: 16),
             if (signed && sig != null)
@@ -203,6 +209,12 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
                   'I have read the agreement above and my typed name is my electronic signature.',
                   style: NfType.body(size: 13.5),
                 ),
+              ),
+              const SizedBox(height: 8),
+              NfButton(
+                label: 'Sign agreement',
+                loading: _saving,
+                onPressed: () => _sign(waiver!),
               ),
             ],
           ],

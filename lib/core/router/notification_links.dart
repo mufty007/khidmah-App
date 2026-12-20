@@ -297,8 +297,6 @@ void openVolunteerRoute(BuildContext context, String route) {
       path.startsWith('/shift/') ||
       path.startsWith('/booked/') ||
       path.startsWith('/messages/chat/') ||
-      path.startsWith('/profile/onboarding/waiver/') ||
-      (path.startsWith('/profile/training/') && path != '/profile/training') ||
       (segments.length >= 2 && segments.first == 'discover');
   if (fullScreen) {
     context.push(route);

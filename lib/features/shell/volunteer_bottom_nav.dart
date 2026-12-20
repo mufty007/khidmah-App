@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
-import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
 /// Floating night-navy pill nav: Home · Discover · Schedule · Inbox · More.
 class VolunteerBottomNav extends StatelessWidget {
@@ -27,7 +26,7 @@ class VolunteerBottomNav extends StatelessWidget {
     Icons.explore_outlined,
     Icons.calendar_today_outlined,
     Icons.chat_bubble_outline_rounded,
-    Icons.menu_rounded,
+    Icons.grid_view_outlined,
   ];
 
   static const activeIcons = [
@@ -35,7 +34,7 @@ class VolunteerBottomNav extends StatelessWidget {
     Icons.explore_rounded,
     Icons.calendar_today_rounded,
     Icons.chat_bubble_rounded,
-    Icons.menu_open_rounded,
+    Icons.grid_view_rounded,
   ];
 
   @override
@@ -124,15 +123,50 @@ class VolunteerBottomNav extends StatelessWidget {
               ),
               if (badge > 0)
                 Positioned(
-                  top: 5,
-                  left: 0,
-                  right: 0,
-                  child: Align(
-                    alignment: const Alignment(.42, 0),
-                    child: NfCountBadge(count: badge),
-                  ),
+                  top: 4,
+                  right: 10,
+                  child: _NavBadge(count: badge, onAmberTab: active),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact count that stays readable on both the night bar and the amber
+/// selected tab. Never stretches to the width of the tab.
+class _NavBadge extends StatelessWidget {
+  const _NavBadge({required this.count, required this.onAmberTab});
+
+  final int count;
+  final bool onAmberTab;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+      height: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: onAmberTab ? KhidmahColors.night : KhidmahColors.amber,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: onAmberTab ? KhidmahColors.amber : KhidmahColors.night,
+          width: 1.5,
+        ),
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          count > 9 ? '9+' : '$count',
+          style: GoogleFonts.outfit(
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            height: 1,
+            color: onAmberTab ? Colors.white : KhidmahColors.onAmber,
           ),
         ),
       ),

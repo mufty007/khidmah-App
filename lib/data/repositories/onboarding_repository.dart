@@ -95,10 +95,7 @@ class OnboardingRepository {
       _safeList(
         () => _client
             .from('training_modules')
-            .select(
-              'id, organization_id, name, description, required_for_skills, '
-              'expires_after_days, is_active',
-            )
+            .select()
             .inFilter('organization_id', orgIds)
             .eq('is_active', true),
       ),
@@ -171,7 +168,30 @@ class OnboardingRepository {
     for (final m in snap.modules) {
       if (m.id == moduleId) return m;
     }
-    return null;
+    try {
+      final row = await _client
+          .from('training_modules')
+          .select()
+          .eq('id', moduleId)
+          .maybeSingle();
+      if (row == null) return null;
+      Map<String, dynamic>? completion;
+      if (snap.volunteerProfileId != null) {
+        completion = await _client
+            .from('volunteer_training')
+            .select(
+              'id, training_module_id, status, completed_at, expires_at, '
+              'verified_by',
+            )
+            .eq('volunteer_profile_id', snap.volunteerProfileId!)
+            .eq('training_module_id', moduleId)
+            .maybeSingle();
+      }
+      return TrainingModule.fromMaps(module: row, completion: completion);
+    } catch (e) {
+      debugPrint('fetchModule failed: $e');
+      return null;
+    }
   }
 
   Future<void> signWaiver({
