@@ -8,7 +8,9 @@ import 'package:khidmah/data/models/volunteer_identity.dart';
 import 'package:khidmah/data/repositories/growth_repository.dart';
 import 'package:khidmah/data/models/message_models.dart';
 import 'package:khidmah/data/repositories/messages_repository.dart';
+import 'package:khidmah/data/models/onboarding_models.dart';
 import 'package:khidmah/data/repositories/notifications_repository.dart';
+import 'package:khidmah/data/repositories/onboarding_repository.dart';
 import 'package:khidmah/data/repositories/opportunities_repository.dart';
 import 'package:khidmah/data/repositories/profile_repository.dart';
 import 'package:khidmah/data/repositories/shifts_repository.dart';
@@ -156,8 +158,20 @@ final inboxBadgeProvider = Provider<int>((ref) {
       ref.watch(nonMessageNotificationsUnreadProvider);
 });
 
-/// True while the More menu bottom sheet is open (highlights nav item).
+/// True while the More slide-out menu is open (highlights the More tab).
 final moreMenuOpenProvider = StateProvider<bool>((ref) => false);
+
+final onboardingRepositoryProvider = Provider<OnboardingRepository>(
+  (ref) => OnboardingRepository(
+    ref.watch(supabaseClientProvider),
+    ref.watch(identityRepositoryProvider),
+  ),
+);
+
+final onboardingSnapshotProvider = FutureProvider<OnboardingSnapshot>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(onboardingRepositoryProvider).fetchSnapshot();
+});
 
 /// Growth hub tab selection (Goals, Leaderboard, Rewards, etc.).
 final growthHubTabProvider = StateProvider<GrowthHubTab>(

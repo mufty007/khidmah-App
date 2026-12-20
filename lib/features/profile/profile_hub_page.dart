@@ -169,6 +169,29 @@ class _ProfileHubPageState extends ConsumerState<ProfileHubPage> {
                             children: [
                               NfRow(
                                 leading: const NfIconTile(
+                                  icon: Icons.fact_check_outlined,
+                                  tone: KhidmahTone.amber,
+                                  size: 40,
+                                  radius: 12,
+                                ),
+                                title: 'Onboarding',
+                                subtitle: 'Waivers, steps and required forms',
+                                onTap: () =>
+                                    context.push('/profile/onboarding'),
+                              ),
+                              NfRow(
+                                leading: const NfIconTile(
+                                  icon: Icons.school_outlined,
+                                  size: 40,
+                                  radius: 12,
+                                ),
+                                title: 'Training',
+                                subtitle:
+                                    'Modules assigned by your organizations',
+                                onTap: () => context.push('/profile/training'),
+                              ),
+                              NfRow(
+                                leading: const NfIconTile(
                                   icon: Icons.mosque_outlined,
                                   size: 40,
                                   radius: 12,

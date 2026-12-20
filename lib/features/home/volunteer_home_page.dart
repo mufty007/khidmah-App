@@ -48,6 +48,7 @@ class _HomeScaffoldState extends ConsumerState<_HomeScaffold> {
 
     Future<void> refresh() async {
       ref.invalidate(discoverProvider);
+      ref.invalidate(onboardingSnapshotProvider);
       await ref.read(dashboardProvider.notifier).refresh();
     }
 
@@ -313,11 +314,56 @@ class _Body extends ConsumerWidget {
             .toList() ??
         const <OpportunityItem>[];
 
+    final pending =
+        ref.watch(onboardingSnapshotProvider).valueOrNull?.pendingActionCount ??
+        0;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (pending > 0) ...[
+            const SizedBox(height: 8),
+            NfCard(
+              onTap: () => context.push('/profile/onboarding'),
+              color: KhidmahColors.amberSoft,
+              shadow: false,
+              borderColor: KhidmahColors.amber.withValues(alpha: .45),
+              child: Row(
+                children: [
+                  const NfIconTile(
+                    icon: Icons.assignment_late_outlined,
+                    tone: KhidmahTone.amber,
+                    size: 44,
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pending == 1
+                              ? '1 item needs you'
+                              : '$pending items need you',
+                          style: NfType.title(size: 15),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Sign waivers, finish training or complete onboarding.',
+                          style: NfType.meta(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: KhidmahColors.inkMuted,
+                  ),
+                ],
+              ),
+            ),
+          ],
           NfSectionHeader(
             title: 'Up next',
             actionLabel: 'Schedule',

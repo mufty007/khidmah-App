@@ -91,6 +91,18 @@ Without Firebase config, in-app realtime notifications still work; background pu
 - **Notifications:** Full list; **bell** opens quick panel from any tab (mark read, tap → route)
 - Combined unread badge on bottom nav
 
+### More
+- Bottom nav is Home · Discover · Schedule · Inbox · More
+- **More** slides a menu in from the left with Profile, onboarding, training, orgs, growth and settings
+- Profile stays on the Home header avatar
+
+### Onboarding & training
+- **Onboarding** (`/profile/onboarding`) — org steps, waivers to sign, credentials
+- **Waivers** — review the agreement and sign with a typed legal name
+- **Training** (`/profile/training`) — assigned modules; mark complete for coordinator verification
+- Home shows a banner when something still needs the volunteer
+- Shift signup is blocked when an incomplete step has `blocks_signup`
+
 ### Growth
 - Editable goals and streaks
 - Kudos, rewards catalog + **redemption history**, points
@@ -98,6 +110,7 @@ Without Firebase config, in-app realtime notifications still work; background pu
 - Leaderboard (`get_leaderboard` RPC)
 
 ### Profile
+- Opened from the Home header or the More menu
 - Personal info (DOB, language), security, skills, notification prefs
 - Organization membership cards (logo, city, joined date)
 - Sign out

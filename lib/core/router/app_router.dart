@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khidmah/core/providers/app_providers.dart';
+import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
 import 'package:khidmah/features/auth/forgot_password_page.dart';
 import 'package:khidmah/features/auth/login_page.dart';
@@ -11,7 +12,11 @@ import 'package:khidmah/features/auth/reset_password_page.dart';
 import 'package:khidmah/features/auth/signup_page.dart';
 import 'package:khidmah/features/home/volunteer_home_page.dart';
 import 'package:khidmah/features/home/volunteer_qr_page.dart';
+import 'package:khidmah/features/onboarding/onboarding_hub_page.dart';
+import 'package:khidmah/features/onboarding/training_detail_page.dart';
+import 'package:khidmah/features/onboarding/training_hub_page.dart';
 import 'package:khidmah/features/onboarding/volunteer_intro_page.dart';
+import 'package:khidmah/features/onboarding/waiver_sign_page.dart';
 import 'package:khidmah/features/onboarding/welcome_onboarding_page.dart';
 import 'package:khidmah/features/discover/discover_page.dart';
 import 'package:khidmah/features/discover/booking_confirmed_page.dart';
@@ -368,6 +373,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'organizations',
                     builder: (_, _) => const OrganizationsPage(),
                   ),
+                  GoRoute(
+                    path: 'onboarding',
+                    builder: (_, _) => const OnboardingHubPage(),
+                    routes: [
+                      GoRoute(
+                        path: 'waiver/:waiverId',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, state) => WaiverSignPage(
+                          waiverId: state.pathParameters['waiverId']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'training',
+                    builder: (_, _) => const TrainingHubPage(),
+                    routes: [
+                      GoRoute(
+                        path: ':moduleId',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (_, state) => TrainingDetailPage(
+                          moduleId: state.pathParameters['moduleId']!,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ],
@@ -387,6 +418,8 @@ class _AuthListenable extends ChangeNotifier {
       _ref.invalidate(userRoleProvider);
       _ref.invalidate(dashboardProvider);
       _ref.invalidate(headerProfileProvider);
+      _ref.invalidate(onboardingSnapshotProvider);
+      _ref.read(moreMenuOpenProvider.notifier).state = false;
     });
   }
 

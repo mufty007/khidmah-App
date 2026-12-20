@@ -3,27 +3,31 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
 import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
-/// Floating night-navy pill nav: Home · Discover · Schedule · Inbox · Profile.
+/// Floating night-navy pill nav: Home · Discover · Schedule · Inbox · More.
 class VolunteerBottomNav extends StatelessWidget {
   const VolunteerBottomNav({
     super.key,
     required this.currentIndex,
     required this.onTap,
     this.inboxBadge = 0,
+    this.moreBadge = 0,
+    this.moreOpen = false,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
   final int inboxBadge;
+  final int moreBadge;
+  final bool moreOpen;
 
-  static const labels = ['Home', 'Discover', 'Schedule', 'Inbox', 'Profile'];
+  static const labels = ['Home', 'Discover', 'Schedule', 'Inbox', 'More'];
 
   static const icons = [
     Icons.home_outlined,
     Icons.explore_outlined,
     Icons.calendar_today_outlined,
     Icons.chat_bubble_outline_rounded,
-    Icons.person_outline_rounded,
+    Icons.menu_rounded,
   ];
 
   static const activeIcons = [
@@ -31,7 +35,7 @@ class VolunteerBottomNav extends StatelessWidget {
     Icons.explore_rounded,
     Icons.calendar_today_rounded,
     Icons.chat_bubble_rounded,
-    Icons.person_rounded,
+    Icons.menu_open_rounded,
   ];
 
   @override
@@ -71,8 +75,15 @@ class VolunteerBottomNav extends StatelessWidget {
   }
 
   Widget _item(int i) {
-    final active = i == currentIndex;
-    final badge = i == 3 ? inboxBadge : 0;
+    final onMoreBranch = currentIndex >= 4;
+    final active = moreOpen
+        ? i == 4
+        : (i == 4 ? onMoreBranch : i == currentIndex);
+    final badge = i == 3
+        ? inboxBadge
+        : i == 4
+        ? moreBadge
+        : 0;
     final fg = active ? KhidmahColors.onAmber : KhidmahColors.lavender;
     return Semantics(
       selected: active,

@@ -52,6 +52,12 @@ String? volunteerRouteFromNotificationLink(String? link) {
   if (path.contains('growth')) {
     return '/profile/growth';
   }
+  if (path.contains('onboarding') || path.contains('waiver')) {
+    return '/profile/onboarding';
+  }
+  if (path.contains('training')) {
+    return '/profile/training';
+  }
   if (path.contains('profile') || path.contains('settings')) {
     return '/profile';
   }
@@ -72,6 +78,10 @@ String? volunteerRouteFromNotificationLink(String? link) {
     if (sub.startsWith('kudos')) return '/profile/growth?tab=kudos';
     if (sub.startsWith('points')) return '/profile/growth?tab=points';
     if (sub.startsWith('growth')) return '/profile/growth';
+    if (sub.startsWith('onboarding') || sub.startsWith('waiver')) {
+      return '/profile/onboarding';
+    }
+    if (sub.startsWith('training')) return '/profile/training';
     if (sub.startsWith('profile')) return '/profile';
     return '/home';
   }
@@ -287,6 +297,8 @@ void openVolunteerRoute(BuildContext context, String route) {
       path.startsWith('/shift/') ||
       path.startsWith('/booked/') ||
       path.startsWith('/messages/chat/') ||
+      path.startsWith('/profile/onboarding/waiver/') ||
+      (path.startsWith('/profile/training/') && path != '/profile/training') ||
       (segments.length >= 2 && segments.first == 'discover');
   if (fullScreen) {
     context.push(route);

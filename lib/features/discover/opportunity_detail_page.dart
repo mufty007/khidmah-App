@@ -170,6 +170,42 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
         return;
       }
 
+      try {
+        final snap = await ref.read(onboardingSnapshotProvider.future);
+        final blocking = snap.blockingForOrg(o.organizationId);
+        if (blocking.isNotEmpty) {
+          if (mounted) {
+            final go = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Finish onboarding first'),
+                content: Text(
+                  blocking.length == 1
+                      ? '${blocking.first.label} is required before you can sign up for this organization’s shifts.'
+                      : 'This organization still needs ${blocking.length} onboarding steps before you can sign up.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Not now'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Open onboarding'),
+                  ),
+                ],
+              ),
+            );
+            if (go == true && mounted) {
+              context.go('/profile/onboarding');
+            }
+          }
+          return;
+        }
+      } catch (_) {
+        // If onboarding tables are unavailable, don't block signup.
+      }
+
       final repo = ref.read(opportunitiesRepositoryProvider);
       if (o.isRecurring && o.recurrencePattern != null) {
         final pattern = RecurrencePattern.fromJson(o.recurrencePattern);
