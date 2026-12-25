@@ -13,6 +13,7 @@ import 'package:khidmah/features/auth/signup_page.dart';
 import 'package:khidmah/features/home/volunteer_home_page.dart';
 import 'package:khidmah/features/home/volunteer_qr_page.dart';
 import 'package:khidmah/features/onboarding/onboarding_hub_page.dart';
+import 'package:khidmah/features/onboarding/onboarding_step_page.dart';
 import 'package:khidmah/features/onboarding/training_detail_page.dart';
 import 'package:khidmah/features/onboarding/training_hub_page.dart';
 import 'package:khidmah/features/onboarding/volunteer_intro_page.dart';
@@ -381,6 +382,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         path: 'waiver/:waiverId',
                         builder: (_, state) => WaiverSignPage(
                           waiverId: state.pathParameters['waiverId']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'step/:requirementId',
+                        builder: (_, state) => OnboardingStepPage(
+                          requirementId: state.pathParameters['requirementId']!,
                         ),
                       ),
                     ],

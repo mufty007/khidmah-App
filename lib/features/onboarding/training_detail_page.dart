@@ -4,13 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
-import 'package:khidmah/data/models/onboarding_models.dart';
+import 'package:khidmah/data/models/training_content.dart';
 import 'package:khidmah/features/shared/widgets/khidmah_html.dart';
 import 'package:khidmah/features/shared/widgets/nightfall.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// One training module: read the brief, open any linked material, then
-/// confirm completion so a coordinator can verify it.
+/// One assigned module: reading, required videos, quiz, then submit to staff.
 class TrainingDetailPage extends ConsumerStatefulWidget {
   const TrainingDetailPage({super.key, required this.moduleId});
 
@@ -21,55 +21,112 @@ class TrainingDetailPage extends ConsumerStatefulWidget {
 }
 
 class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
-  bool _reviewed = false;
-  bool _finished = false;
+  TrainingLesson? _lesson;
+  bool _loading = true;
   bool _saving = false;
-  TrainingModule? _fallback;
-  bool _fallbackTried = false;
+  bool _readConfirmed = false;
+  final _openedVideos = <String>{};
+  final _watchedVideos = <String>{};
+  final _answers = <String, int>{};
+  TrainingSubmitResult? _result;
 
-  Future<void> _loadFallback() async {
-    if (_fallbackTried) return;
-    _fallbackTried = true;
-    final module = await ref
-        .read(onboardingRepositoryProvider)
-        .fetchModule(widget.moduleId);
-    if (mounted) setState(() => _fallback = module);
+  @override
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  Future<void> _openUrl(String url) async {
+  Future<void> _load() async {
+    final lesson = await ref
+        .read(onboardingRepositoryProvider)
+        .fetchLesson(widget.moduleId);
+    final prefs = await SharedPreferences.getInstance();
+    final watched = prefs.getStringList(_watchKey) ?? const <String>[];
+    if (!mounted) return;
+    setState(() {
+      _lesson = lesson;
+      _watchedVideos
+        ..clear()
+        ..addAll(watched);
+      _openedVideos.addAll(watched);
+      _loading = false;
+    });
+  }
+
+  String get _watchKey => 'training_watched_${widget.moduleId}';
+
+  Future<void> _openVideo(String url) async {
     final uri = Uri.tryParse(url);
     if (uri == null ||
         !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (mounted) {
-        nfToast(context, 'Couldn’t open that training link.', error: true);
+        nfToast(context, 'Couldn’t open that video.', error: true);
       }
-    }
-  }
-
-  Future<void> _complete(TrainingModule module) async {
-    if (_saving) return;
-    if (!_reviewed || !_finished) {
-      nfToast(
-        context,
-        'Confirm that you reviewed and finished this module.',
-        error: true,
-      );
       return;
     }
+    if (!mounted) return;
+    setState(() => _openedVideos.add(url));
+  }
+
+  Future<void> _markWatched(String url, bool watched) async {
+    setState(() {
+      if (watched) {
+        _watchedVideos.add(url);
+      } else {
+        _watchedVideos.remove(url);
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_watchKey, _watchedVideos.toList());
+  }
+
+  Future<void> _submit(TrainingLesson lesson) async {
+    if (_saving) return;
+    if (lesson.hasReading && !_readConfirmed) {
+      nfToast(context, 'Confirm that you finished the reading.', error: true);
+      return;
+    }
+    if (lesson.hasVideo &&
+        lesson.videoUrls.any((url) => !_watchedVideos.contains(url))) {
+      nfToast(context, 'Watch each video, then confirm you finished it.', error: true);
+      return;
+    }
+    if (lesson.hasQuiz &&
+        lesson.quiz.any((q) => !_answers.containsKey(q.id))) {
+      nfToast(context, 'Answer every quiz question.', error: true);
+      return;
+    }
+
     setState(() => _saving = true);
     try {
-      await ref.read(onboardingRepositoryProvider).markTrainingComplete(module);
+      final result = await ref.read(onboardingRepositoryProvider).submitTraining(
+        lesson: lesson,
+        answers: Map<String, int>.from(_answers),
+        confirmedReading: !lesson.hasReading || _readConfirmed,
+        confirmedVideos: !lesson.hasVideo ||
+            lesson.videoUrls.every(_watchedVideos.contains),
+      );
       ref.invalidate(onboardingSnapshotProvider);
       if (!mounted) return;
-      nfToast(context, 'Marked complete. Awaiting verification.');
-      if (context.canPop()) {
-        context.pop();
+      setState(() => _result = result);
+      if (result.passed) {
+        nfToast(
+          context,
+          result.requiresVerification
+              ? 'Submitted. An admin or coordinator will review it.'
+              : 'Training complete.',
+        );
+        await _load();
       } else {
-        context.go('/profile/training');
+        nfToast(
+          context,
+          'Score ${result.score}%. You need ${result.passScore}% to pass.',
+          error: true,
+        );
       }
     } catch (e) {
       if (mounted) {
-        nfToast(context, 'Couldn’t save that. $e', error: true);
+        nfToast(context, 'Couldn’t submit that. $e', error: true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -78,250 +135,379 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final snap = ref.watch(onboardingSnapshotProvider);
-    return snap.when(
-      loading: () => const Scaffold(
+    if (_loading) {
+      return const Scaffold(
         backgroundColor: KhidmahColors.page,
         body: NfLoading(),
-      ),
-      error: (_, _) => Scaffold(
-        backgroundColor: KhidmahColors.page,
-        body: Center(
-          child: NfError(
-            onRetry: () => ref.invalidate(onboardingSnapshotProvider),
+      );
+    }
+    final lesson = _lesson;
+    if (lesson == null) {
+      return NfPage(
+        backLabel: 'Training',
+        onBack: () =>
+            context.canPop() ? context.pop() : context.go('/profile/training'),
+        title: 'Training',
+        children: const [
+          SizedBox(height: 24),
+          NfEmpty(
+            icon: Icons.school_outlined,
+            title: 'This module isn’t available',
+            message: 'It may have been turned off by the organization.',
           ),
-        ),
-      ),
-      data: (data) {
-        TrainingModule? module;
-        for (final m in data.modules) {
-          if (m.id == widget.moduleId) module = m;
-        }
-        module ??= _fallback;
-        if (module == null) {
-          if (!_fallbackTried) {
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => _loadFallback(),
-            );
-            return const Scaffold(
-              backgroundColor: KhidmahColors.page,
-              body: NfLoading(),
-            );
-          }
-          return NfPage(
-            backLabel: 'Training',
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go('/profile/training'),
-            title: 'Training',
-            children: const [
-              SizedBox(height: 24),
-              NfEmpty(
-                icon: Icons.school_outlined,
-                title: 'This module isn’t available',
-                message: 'It may have been turned off by the organization.',
-              ),
-            ],
-          );
-        }
+        ],
+      );
+    }
 
-        final canAct = module.needsAction;
-        final desc = module.description ?? '';
-        final looksHtml = desc.contains('<');
-        final org = data.orgName(module.organizationId);
+    final org = ref.watch(onboardingSnapshotProvider).valueOrNull?.orgName(
+          lesson.organizationId,
+        ) ??
+        'Organization';
+    final canAct = lesson.canSubmit;
+    final reading = lesson.readingText;
+    final looksHtml = reading.contains('<');
 
-        return NfPage(
-          backLabel: 'Training',
-          onBack: () => context.canPop()
-              ? context.pop()
-              : context.go('/profile/training'),
-          title: module.name,
-          subtitle: org,
-          children: [
-            const SizedBox(height: 16),
-            NfCard(
-              child: Row(
-                children: [
-                  NfIconTile(
-                    icon: Icons.school_outlined,
-                    tone: canAct ? KhidmahTone.amber : KhidmahTone.green,
-                    size: 44,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(module.statusLabel, style: NfType.title(size: 15)),
-                        const SizedBox(height: 2),
-                        Text(_statusHelp(module), style: NfType.meta(size: 13)),
-                      ],
-                    ),
-                  ),
-                ],
+    return NfPage(
+      backLabel: 'Training',
+      onBack: () =>
+          context.canPop() ? context.pop() : context.go('/profile/training'),
+      title: lesson.name,
+      subtitle: org,
+      children: [
+        const SizedBox(height: 16),
+        NfCard(
+          child: Row(
+            children: [
+              NfIconTile(
+                icon: lesson.verified
+                    ? Icons.check_rounded
+                    : lesson.awaitingVerification
+                    ? Icons.hourglass_top_rounded
+                    : Icons.school_outlined,
+                tone: lesson.verified
+                    ? KhidmahTone.green
+                    : lesson.awaitingVerification
+                    ? KhidmahTone.blue
+                    : KhidmahTone.amber,
+                size: 44,
               ),
-            ),
-            const NfSectionHeader(title: 'What to do'),
-            NfListCard(
-              children: [
-                NfRow(
-                  leading: const NfIconTile(
-                    icon: Icons.menu_book_outlined,
-                    size: 40,
-                    radius: 12,
-                  ),
-                  title: '1. Review this module',
-                  subtitle: desc.isEmpty
-                      ? 'Read the notes from $org below.'
-                      : 'Read the training notes below.',
-                  chevron: false,
-                ),
-                if (module.resourceUrl != null)
-                  NfRow(
-                    leading: const NfIconTile(
-                      icon: Icons.open_in_new_rounded,
-                      tone: KhidmahTone.amber,
-                      size: 40,
-                      radius: 12,
-                    ),
-                    title: 'Open training material',
-                    subtitle: module.resourceUrl,
-                    onTap: () => _openUrl(module!.resourceUrl!),
-                  ),
-                NfRow(
-                  leading: const NfIconTile(
-                    icon: Icons.task_alt_rounded,
-                    tone: KhidmahTone.green,
-                    size: 40,
-                    radius: 12,
-                  ),
-                  title: '2. Finish the training',
-                  subtitle:
-                      'Complete any reading, video or in-person session your organization asked for.',
-                  chevron: false,
-                ),
-                NfRow(
-                  leading: const NfIconTile(
-                    icon: Icons.verified_outlined,
-                    size: 40,
-                    radius: 12,
-                  ),
-                  title: '3. Mark it complete',
-                  subtitle:
-                      'Tell us you’re done. A coordinator will verify it.',
-                  chevron: false,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            NfCard(
-              child: desc.isEmpty
-                  ? Text(
-                      '$org assigned this module. There isn’t a separate form to sign. Review any instructions they gave you, then mark the module complete here.',
-                      style: NfType.body(size: 14.5),
-                    )
-                  : looksHtml
-                  ? KhidmahHtml(desc, textStyle: NfType.body(size: 14.5))
-                  : Text(desc, style: NfType.body(size: 14.5)),
-            ),
-            if (module.requiredForSkills.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              NfCard(
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Required for', style: NfType.label()),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        for (final s in module.requiredForSkills)
-                          Container(
-                            height: 30,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: KhidmahColors.violetSoft,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              s,
-                              style: NfType.label(color: KhidmahColors.violet),
-                            ),
-                          ),
-                      ],
-                    ),
+                    Text(_statusTitle(lesson), style: NfType.title(size: 15)),
+                    const SizedBox(height: 2),
+                    Text(_statusHelp(lesson), style: NfType.meta(size: 13)),
                   ],
                 ),
               ),
             ],
-            if (module.expiresAfterDays != null) ...[
-              const SizedBox(height: 12),
-              NfCard(
-                child: Text(
-                  'This training expires ${module.expiresAfterDays} days after it is completed.',
-                  style: NfType.meta(size: 13.5),
+          ),
+        ),
+        if (lesson.description != null &&
+            lesson.description != lesson.content) ...[
+          const SizedBox(height: 12),
+          Text(lesson.description!, style: NfType.meta(size: 13.5)),
+        ],
+        if (lesson.quizScore != null) ...[
+          const SizedBox(height: 12),
+          NfCard(
+            child: Text(
+              'Last score: ${lesson.quizScore}% · pass mark ${lesson.passScore}%',
+              style: NfType.meta(size: 13.5),
+            ),
+          ),
+        ],
+        const NfSectionHeader(title: 'Steps'),
+        NfListCard(
+          children: [
+            if (lesson.hasReading)
+              NfRow(
+                leading: NfIconTile(
+                  icon: _readConfirmed || !canAct
+                      ? Icons.check_rounded
+                      : Icons.menu_book_outlined,
+                  tone: _readConfirmed || !canAct
+                      ? KhidmahTone.green
+                      : KhidmahTone.amber,
+                  size: 40,
+                  radius: 12,
                 ),
+                title: 'Reading',
+                subtitle: 'Read the lesson before you submit.',
+                chevron: false,
               ),
-            ],
-            if (module.completedAt != null) ...[
-              const SizedBox(height: 12),
-              NfCard(
-                child: Text(
-                  [
-                    'Submitted ${DateFormat('MMM d, yyyy').format(module.completedAt!.toLocal())}',
-                    if (module.expiresAt != null)
-                      'Expires ${DateFormat('MMM d, yyyy').format(module.expiresAt!.toLocal())}',
-                  ].join(' · '),
-                  style: NfType.meta(size: 13.5),
+            if (lesson.hasVideo)
+              NfRow(
+                leading: NfIconTile(
+                  icon: lesson.videoUrls.every(_watchedVideos.contains) || !canAct
+                      ? Icons.check_rounded
+                      : Icons.play_circle_outline_rounded,
+                  tone: lesson.videoUrls.every(_watchedVideos.contains) || !canAct
+                      ? KhidmahTone.green
+                      : KhidmahTone.amber,
+                  size: 40,
+                  radius: 12,
                 ),
+                title: 'Video',
+                subtitle: lesson.videoUrls.length == 1
+                    ? 'Watch the required video.'
+                    : 'Watch all ${lesson.videoUrls.length} required videos.',
+                chevron: false,
               ),
-            ],
-            if (canAct) ...[
-              const SizedBox(height: 8),
-              CheckboxListTile(
-                value: _reviewed,
-                onChanged: (v) => setState(() => _reviewed = v ?? false),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: KhidmahColors.night,
-                title: Text(
-                  'I reviewed this module.',
-                  style: NfType.body(size: 13.5),
+            if (lesson.hasQuiz)
+              NfRow(
+                leading: NfIconTile(
+                  icon: lesson.quiz.every((q) => _answers.containsKey(q.id)) ||
+                          !canAct
+                      ? Icons.check_rounded
+                      : Icons.quiz_outlined,
+                  tone: lesson.quiz.every((q) => _answers.containsKey(q.id)) ||
+                          !canAct
+                      ? KhidmahTone.green
+                      : KhidmahTone.amber,
+                  size: 40,
+                  radius: 12,
                 ),
+                title: 'Quiz',
+                subtitle: 'Answer every question. Pass mark ${lesson.passScore}%.',
+                chevron: false,
               ),
-              CheckboxListTile(
-                value: _finished,
-                onChanged: (v) => setState(() => _finished = v ?? false),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: KhidmahColors.night,
-                title: Text(
-                  'I finished the training and I’m ready for a coordinator to verify it.',
-                  style: NfType.body(size: 13.5),
-                ),
+            NfRow(
+              leading: const NfIconTile(
+                icon: Icons.send_outlined,
+                size: 40,
+                radius: 12,
               ),
-              const SizedBox(height: 8),
-              NfButton(
-                label: module.status == TrainingStatus.expired
-                    ? 'Submit renewal'
-                    : 'I’ve completed this module',
-                loading: _saving,
-                onPressed: () => _complete(module!),
-              ),
-            ],
+              title: 'Submit',
+              subtitle: lesson.requiresVerification
+                  ? 'Send it to an admin or coordinator to verify.'
+                  : 'Submit when every required step is done.',
+              chevron: false,
+            ),
           ],
-        );
-      },
+        ),
+        if (lesson.hasReading) ...[
+          const NfSectionHeader(title: 'Reading'),
+          NfCard(
+            child: looksHtml
+                ? KhidmahHtml(reading, textStyle: NfType.body(size: 14.5))
+                : Text(reading, style: NfType.body(size: 14.5)),
+          ),
+        ],
+        if (lesson.hasVideo) ...[
+          const NfSectionHeader(title: 'Video'),
+          for (final url in lesson.videoUrls) ...[
+            NfCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Required video', style: NfType.title(size: 15)),
+                  const SizedBox(height: 4),
+                  Text(url, style: NfType.meta(size: 12.5)),
+                  const SizedBox(height: 12),
+                  NfButton(
+                    label: _openedVideos.contains(url) ? 'Watch again' : 'Watch video',
+                    icon: Icons.play_arrow_rounded,
+                    style: NfButtonStyle.night,
+                    onPressed: () => _openVideo(url),
+                  ),
+                  if (canAct) ...[
+                    const SizedBox(height: 4),
+                    CheckboxListTile(
+                      value: _watchedVideos.contains(url),
+                      onChanged: _openedVideos.contains(url)
+                          ? (v) => _markWatched(url, v ?? false)
+                          : null,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: KhidmahColors.night,
+                      title: Text(
+                        _openedVideos.contains(url)
+                            ? 'I watched this video.'
+                            : 'Open the video first, then confirm you watched it.',
+                        style: NfType.body(size: 13.5),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+        if (lesson.hasQuiz && canAct) ...[
+          const NfSectionHeader(title: 'Quiz'),
+          for (var i = 0; i < lesson.quiz.length; i++) ...[
+            _QuizCard(
+              index: i,
+              question: lesson.quiz[i],
+              selected: _answers[lesson.quiz[i].id],
+              onSelect: (value) =>
+                  setState(() => _answers[lesson.quiz[i].id] = value),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+        if (lesson.requiredForSkills.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          NfCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Required for', style: NfType.label()),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    for (final s in lesson.requiredForSkills)
+                      Container(
+                        height: 30,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: KhidmahColors.violetSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          s,
+                          style: NfType.label(color: KhidmahColors.violet),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (lesson.expiresAfterDays != null) ...[
+          const SizedBox(height: 12),
+          NfCard(
+            child: Text(
+              'This training expires ${lesson.expiresAfterDays} days after it is completed.',
+              style: NfType.meta(size: 13.5),
+            ),
+          ),
+        ],
+        if (lesson.completedAt != null) ...[
+          const SizedBox(height: 12),
+          NfCard(
+            child: Text(
+              [
+                'Submitted ${DateFormat('MMM d, yyyy').format(lesson.completedAt!.toLocal())}',
+                if (lesson.expiresAt != null)
+                  'Expires ${DateFormat('MMM d, yyyy').format(lesson.expiresAt!.toLocal())}',
+              ].join(' · '),
+              style: NfType.meta(size: 13.5),
+            ),
+          ),
+        ],
+        if (_result != null && !_result!.passed) ...[
+          const SizedBox(height: 12),
+          NfCard(
+            color: KhidmahColors.roseSoft,
+            shadow: false,
+            child: Text(
+              'You scored ${_result!.score}%. Review the lesson and try the quiz again.',
+              style: NfType.body(size: 14),
+            ),
+          ),
+        ],
+        if (canAct) ...[
+          if (lesson.hasReading) ...[
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              value: _readConfirmed,
+              onChanged: (v) => setState(() => _readConfirmed = v ?? false),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: KhidmahColors.night,
+              title: Text(
+                'I finished the reading.',
+                style: NfType.body(size: 13.5),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          NfButton(
+            label: lesson.expired ? 'Submit renewal' : 'Mark done and submit',
+            loading: _saving,
+            onPressed: () => _submit(lesson),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            lesson.requiresVerification
+                ? 'Submitting sends this to your admin and coordinators.'
+                : 'Submitting records that you finished this module.',
+            style: NfType.meta(size: 13),
+          ),
+        ],
+      ],
     );
   }
 
-  String _statusHelp(TrainingModule m) => switch (m.status) {
-    TrainingStatus.notStarted =>
-      'Review the steps below, then mark the module complete.',
-    TrainingStatus.pending => 'A coordinator still needs to verify this.',
-    TrainingStatus.completed => 'This module is verified.',
-    TrainingStatus.expired => 'This training expired. Submit it again.',
-  };
+  String _statusTitle(TrainingLesson lesson) {
+    if (lesson.expired) return 'Expired';
+    if (lesson.verified) return 'Verified';
+    if (lesson.awaitingVerification) return 'Awaiting verification';
+    return 'In progress';
+  }
+
+  String _statusHelp(TrainingLesson lesson) {
+    if (lesson.expired) return 'This training expired. Finish it again.';
+    if (lesson.verified) return 'This module is verified.';
+    if (lesson.awaitingVerification) {
+      return 'An admin or coordinator still needs to verify this.';
+    }
+    return 'Finish the reading, videos, and quiz, then submit.';
+  }
+}
+
+class _QuizCard extends StatelessWidget {
+  const _QuizCard({
+    required this.index,
+    required this.question,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final int index;
+  final TrainingQuizQuestion question;
+  final int? selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return NfCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${index + 1}. ${question.prompt}',
+            style: NfType.title(size: 15),
+          ),
+          const SizedBox(height: 8),
+          RadioGroup<int>(
+            groupValue: selected,
+            onChanged: (v) {
+              if (v != null) onSelect(v);
+            },
+            child: Column(
+              children: [
+                for (var i = 0; i < question.options.length; i++)
+                  RadioListTile<int>(
+                    value: i,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: KhidmahColors.night,
+                    title: Text(question.options[i], style: NfType.body(size: 14)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -55,6 +55,11 @@ String? volunteerRouteFromNotificationLink(String? link) {
   if (path.contains('onboarding') || path.contains('waiver')) {
     return '/profile/onboarding';
   }
+  final trainingId = RegExp(
+    r'training/([a-f0-9-]{36})',
+    caseSensitive: false,
+  ).firstMatch(path)?.group(1);
+  if (trainingId != null) return '/profile/training/$trainingId';
   if (path.contains('training')) {
     return '/profile/training';
   }
@@ -81,7 +86,13 @@ String? volunteerRouteFromNotificationLink(String? link) {
     if (sub.startsWith('onboarding') || sub.startsWith('waiver')) {
       return '/profile/onboarding';
     }
-    if (sub.startsWith('training')) return '/profile/training';
+    if (sub.startsWith('training')) {
+      final id = RegExp(
+        r'training/([a-f0-9-]{36})',
+        caseSensitive: false,
+      ).firstMatch(sub)?.group(1);
+      return id == null ? '/profile/training' : '/profile/training/$id';
+    }
     if (sub.startsWith('profile')) return '/profile';
     return '/home';
   }

@@ -36,7 +36,7 @@ class TrainingHubPage extends ConsumerWidget {
           onBack: () => context.canPop() ? context.pop() : context.go('/home'),
           title: 'Training',
           subtitle:
-              'Finish assigned modules, then a coordinator verifies them.',
+              'Read, watch, and take any quiz, then submit to an admin or coordinator.',
           onRefresh: () async => ref.invalidate(onboardingSnapshotProvider),
           children: [
             const SizedBox(height: 18),
@@ -88,7 +88,7 @@ class TrainingHubPage extends ConsumerWidget {
                       ),
                       title: m.name,
                       subtitle:
-                          '${data.orgName(m.organizationId)} · ${m.statusLabel}',
+                          '${data.orgName(m.organizationId)} · ${m.statusLabel} · ${m.lessonSummary}',
                       onTap: () => context.push('/profile/training/${m.id}'),
                     ),
                 ],
@@ -102,6 +102,7 @@ class TrainingHubPage extends ConsumerWidget {
 
   IconData _icon(TrainingStatus s) => switch (s) {
     TrainingStatus.notStarted => Icons.menu_book_outlined,
+    TrainingStatus.inProgress => Icons.play_circle_outline_rounded,
     TrainingStatus.pending => Icons.hourglass_top_rounded,
     TrainingStatus.completed => Icons.check_rounded,
     TrainingStatus.expired => Icons.error_outline_rounded,
@@ -109,6 +110,7 @@ class TrainingHubPage extends ConsumerWidget {
 
   KhidmahTone _tone(TrainingStatus s) => switch (s) {
     TrainingStatus.notStarted => KhidmahTone.amber,
+    TrainingStatus.inProgress => KhidmahTone.amber,
     TrainingStatus.pending => KhidmahTone.blue,
     TrainingStatus.completed => KhidmahTone.green,
     TrainingStatus.expired => KhidmahTone.rose,

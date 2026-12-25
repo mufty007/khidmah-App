@@ -35,7 +35,7 @@ class OnboardingHubPage extends ConsumerWidget {
         title: 'Onboarding',
         subtitle: data.organizations.isEmpty
             ? 'Join an organization to see required steps.'
-            : 'Finish what your organizations asked for before you serve.',
+            : 'Finish each step and submit it. Admins and coordinators are notified.',
         onRefresh: () async => ref.invalidate(onboardingSnapshotProvider),
         children: [
           const SizedBox(height: 18),
@@ -229,13 +229,20 @@ class _RequirementRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = data.requirementIsDone(requirement);
+    final submitted = data.requirementSubmitted(requirement);
     final progress = data.progressFor(requirement.id);
     return NfRow(
       leading: NfIconTile(
         icon: done
             ? Icons.check_rounded
+            : submitted
+            ? Icons.hourglass_top_rounded
             : _iconFor(requirement.requirementType),
-        tone: done ? KhidmahTone.green : KhidmahTone.amber,
+        tone: done
+            ? KhidmahTone.green
+            : submitted
+            ? KhidmahTone.blue
+            : KhidmahTone.amber,
         size: 40,
         radius: 12,
       ),
@@ -247,62 +254,29 @@ class _RequirementRow extends StatelessWidget {
           requirement.description!,
         if (done && progress?.completedAt != null)
           'Completed ${DateFormat('MMM d, yyyy').format(progress!.completedAt!.toLocal())}',
-        if (!done && requirement.blocksSignup)
+        if (submitted) 'Submitted for review',
+        if (!done && !submitted && requirement.blocksSignup)
           'Required before you can sign up',
       ].join(' · '),
       trailing: done
           ? Text('Done', style: NfType.label(color: KhidmahColors.green))
           : Text(
-              data.requirementNeedsVolunteer(requirement)
+              submitted
+                  ? 'Sent'
+                  : data.requirementNeedsVolunteer(requirement)
                   ? 'Do this'
                   : 'Waiting',
               style: NfType.label(
-                color: data.requirementNeedsVolunteer(requirement)
+                color: submitted
+                    ? KhidmahColors.inkMuted
+                    : data.requirementNeedsVolunteer(requirement)
                     ? KhidmahColors.violet
                     : KhidmahColors.inkMuted,
               ),
             ),
-      onTap: done ? null : () => _open(context),
-      chevron: !done,
+      onTap: () => context.push('/profile/onboarding/step/${requirement.id}'),
+      chevron: true,
     );
-  }
-
-  void _open(BuildContext context) {
-    switch (requirement.requirementType) {
-      case 'waiver':
-        final match = _waiverTarget();
-        if (match != null) {
-          context.push('/profile/onboarding/waiver/${match.id}');
-          return;
-        }
-      case 'training':
-        if (requirement.referenceId != null) {
-          context.push('/profile/training/${requirement.referenceId}');
-          return;
-        }
-        context.push('/profile/training');
-        return;
-      case 'profile':
-        context.push('/profile/edit');
-        return;
-      default:
-        nfToast(
-          context,
-          'Your coordinator marks this step complete once it’s done.',
-        );
-    }
-  }
-
-  WaiverItem? _waiverTarget() {
-    if (requirement.referenceId != null) {
-      for (final w in data.waivers) {
-        if (w.id == requirement.referenceId) return w;
-      }
-    }
-    for (final w in data.unsignedWaivers) {
-      if (w.organizationId == requirement.organizationId) return w;
-    }
-    return data.unsignedWaivers.isEmpty ? null : data.unsignedWaivers.first;
   }
 
   IconData _iconFor(String type) => switch (type) {
@@ -311,6 +285,7 @@ class _RequirementRow extends StatelessWidget {
     'profile' => Icons.person_outline_rounded,
     'background_check' => Icons.policy_outlined,
     'orientation' => Icons.groups_outlined,
+    'questionnaire' => Icons.quiz_outlined,
     'application' => Icons.assignment_outlined,
     _ => Icons.radio_button_unchecked,
   };
@@ -325,6 +300,7 @@ class _WaiverRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final signed = data.waiverIsSigned(waiver);
     final sig = data.signatureFor(waiver);
+    final waiting = data.pendingGuardianRequest(waiver);
     return NfRow(
       leading: NfIconTile(
         icon: signed ? Icons.check_rounded : Icons.draw_outlined,
@@ -339,11 +315,21 @@ class _WaiverRow extends StatelessWidget {
           'Signed ${DateFormat('MMM d, yyyy').format(sig.signedAt.toLocal())}'
         else if (sig?.isExpired == true)
           'Signature expired — please sign again'
+        else if (waiting != null)
+          'Waiting for parent or guardian'
+        else if (waiver.requiresGuardian)
+          'Parent or guardian must sign'
         else
           'Action needed',
       ].join(' · '),
       trailing: Text(
-        signed ? 'Signed' : 'Sign',
+        signed
+            ? 'Signed'
+            : waiting != null
+            ? 'Sent'
+            : waiver.requiresGuardian
+            ? 'Send'
+            : 'Sign',
         style: NfType.label(
           color: signed ? KhidmahColors.green : KhidmahColors.violet,
         ),

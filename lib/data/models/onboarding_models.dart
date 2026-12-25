@@ -18,6 +18,8 @@ class OnboardingRequirement {
     required this.sortOrder,
     this.description,
     this.referenceId,
+    this.assignAll = true,
+    this.fields = const [],
   });
 
   final String id;
@@ -29,6 +31,8 @@ class OnboardingRequirement {
   final bool isRequired;
   final bool blocksSignup;
   final int sortOrder;
+  final bool assignAll;
+  final List<OnboardingField> fields;
 
   factory OnboardingRequirement.fromMap(Map<String, dynamic> m) =>
       OnboardingRequirement(
@@ -43,7 +47,51 @@ class OnboardingRequirement {
         isRequired: m['is_required'] as bool? ?? true,
         blocksSignup: m['blocks_signup'] as bool? ?? false,
         sortOrder: (m['sort_order'] as num?)?.toInt() ?? 0,
+        assignAll: m['assign_all'] as bool? ?? true,
+        fields: parseOnboardingFields(m['fields']),
       );
+}
+
+class OnboardingField {
+  const OnboardingField({
+    required this.id,
+    required this.label,
+    required this.type,
+    this.required = true,
+    this.options = const [],
+  });
+
+  final String id;
+  final String label;
+  final String type;
+  final bool required;
+  final List<String> options;
+
+  factory OnboardingField.fromMap(Map<String, dynamic> m) => OnboardingField(
+    id: (m['id'] as String?)?.trim().isNotEmpty == true
+        ? (m['id'] as String).trim()
+        : (m['label'] as String?)?.trim() ?? 'field',
+    label: (m['label'] as String?)?.trim().isNotEmpty == true
+        ? (m['label'] as String).trim()
+        : 'Question',
+    type: (m['type'] as String?) ?? 'text',
+    required: m['required'] != false,
+    options: m['options'] is List
+        ? (m['options'] as List)
+              .map((o) => o.toString())
+              .where((o) => o.trim().isNotEmpty)
+              .toList()
+        : const [],
+  );
+}
+
+List<OnboardingField> parseOnboardingFields(dynamic raw) {
+  if (raw is! List) return const [];
+  return raw
+      .whereType<Map>()
+      .map((item) => OnboardingField.fromMap(Map<String, dynamic>.from(item)))
+      .where((f) => f.label.isNotEmpty)
+      .toList();
 }
 
 class OnboardingProgress {
@@ -51,19 +99,23 @@ class OnboardingProgress {
     required this.requirementId,
     required this.status,
     this.completedAt,
+    this.notes,
   });
 
   final String requirementId;
   final String status;
   final DateTime? completedAt;
+  final String? notes;
 
   bool get isDone => status == 'complete' || status == 'waived';
+  bool get isSubmitted => status == 'submitted';
 
   factory OnboardingProgress.fromMap(Map<String, dynamic> m) =>
       OnboardingProgress(
         requirementId: m['requirement_id'] as String,
         status: (m['status'] as String?) ?? 'pending',
         completedAt: _parseTime(m['completed_at']),
+        notes: (m['notes'] as String?)?.trim(),
       );
 }
 
@@ -108,6 +160,39 @@ class WaiverItem {
   );
 }
 
+class GuardianWaiverRequest {
+  const GuardianWaiverRequest({
+    required this.waiverId,
+    required this.waiverVersion,
+    required this.studentName,
+    required this.guardianEmail,
+    required this.status,
+    required this.expiresAt,
+  });
+
+  final String waiverId;
+  final int waiverVersion;
+  final String studentName;
+  final String guardianEmail;
+  final String status;
+  final DateTime expiresAt;
+
+  bool get isPending =>
+      status == 'pending' && expiresAt.isAfter(DateTime.now());
+
+  factory GuardianWaiverRequest.fromMap(Map<String, dynamic> m) =>
+      GuardianWaiverRequest(
+        waiverId: m['waiver_id'] as String,
+        waiverVersion: (m['waiver_version'] as num?)?.toInt() ?? 1,
+        studentName: (m['student_name'] as String?) ?? '',
+        guardianEmail: (m['guardian_email'] as String?) ?? '',
+        status: (m['status'] as String?) ?? 'pending',
+        expiresAt:
+            _parseTime(m['expires_at']) ??
+            DateTime.now().add(const Duration(days: 14)),
+      );
+}
+
 class WaiverSignature {
   const WaiverSignature({
     required this.waiverId,
@@ -138,7 +223,7 @@ class WaiverSignature {
   );
 }
 
-enum TrainingStatus { notStarted, pending, completed, expired }
+enum TrainingStatus { notStarted, inProgress, pending, completed, expired }
 
 class TrainingModule {
   const TrainingModule({
@@ -154,6 +239,11 @@ class TrainingModule {
     this.expiresAt,
     this.verifiedBy,
     this.resourceUrl,
+    this.content,
+    this.passScore = 80,
+    this.requiresVerification = true,
+    this.quizScore,
+    this.hasQuiz = false,
   });
 
   final String id;
@@ -168,28 +258,65 @@ class TrainingModule {
   final DateTime? expiresAt;
   final String? verifiedBy;
   final String? resourceUrl;
+  final String? content;
+  final int passScore;
+  final bool requiresVerification;
+  final int? quizScore;
+  final bool hasQuiz;
+
+  bool get passed =>
+      completedAt != null ||
+      completionStatus == 'completed' ||
+      completionStatus == 'verified';
 
   TrainingStatus get status {
-    if (completionId == null) return TrainingStatus.notStarted;
     if (completionStatus == 'expired' ||
         (expiresAt != null && expiresAt!.isBefore(DateTime.now()))) {
       return TrainingStatus.expired;
     }
-    if (completionStatus == 'pending') return TrainingStatus.pending;
-    if (completionStatus == 'completed') return TrainingStatus.completed;
-    // A leftover row with an unknown status still needs the volunteer to act.
+    if (passed &&
+        (completionStatus == 'verified' ||
+            completionStatus == 'completed' ||
+            verifiedBy != null)) {
+      return TrainingStatus.completed;
+    }
+    // Passed, waiting for an admin or coordinator to verify.
+    if (passed) return TrainingStatus.pending;
+    // Assigned rows start as pending with no completion yet.
+    if (completionId != null) return TrainingStatus.inProgress;
     return TrainingStatus.notStarted;
   }
 
   bool get needsAction =>
-      status == TrainingStatus.notStarted || status == TrainingStatus.expired;
+      status == TrainingStatus.notStarted ||
+      status == TrainingStatus.inProgress ||
+      status == TrainingStatus.expired;
 
   String get statusLabel => switch (status) {
     TrainingStatus.notStarted => 'Not started',
+    TrainingStatus.inProgress => 'In progress',
     TrainingStatus.pending => 'Awaiting verification',
     TrainingStatus.completed => 'Verified',
     TrainingStatus.expired => 'Expired',
   };
+
+  String get lessonSummary {
+    final bits = <String>[
+      if ((content ?? description ?? '').trim().isNotEmpty) 'Reading',
+      if (extractHintVideos) 'Video',
+      if (hasQuiz) 'Quiz',
+    ];
+    return bits.isEmpty ? 'Open module' : bits.join(' · ');
+  }
+
+  bool get extractHintVideos {
+    final text = '${content ?? ''} ${description ?? ''} ${resourceUrl ?? ''}';
+    final lower = text.toLowerCase();
+    return lower.contains('youtube.') ||
+        lower.contains('youtu.be/') ||
+        lower.contains('vimeo.com/') ||
+        lower.contains('.mp4');
+  }
 
   factory TrainingModule.fromMaps({
     required Map<String, dynamic> module,
@@ -224,8 +351,18 @@ class TrainingModule {
         'url',
         'link',
       ]),
+      content: _firstText(module, const ['content']),
+      passScore: (module['pass_score'] as num?)?.toInt() ?? 80,
+      requiresVerification: module['requires_verification'] != false,
+      quizScore: (completion?['quiz_score'] as num?)?.toInt(),
+      hasQuiz: _quizCount(module['quiz']) > 0,
     );
   }
+}
+
+int _quizCount(dynamic raw) {
+  if (raw is List) return raw.length;
+  return 0;
 }
 
 class CredentialItem {
@@ -282,6 +419,7 @@ class OnboardingSnapshot {
     required this.modules,
     required this.credentials,
     required this.profileLooksComplete,
+    this.guardianRequests = const [],
   });
 
   final String? volunteerProfileId;
@@ -294,6 +432,7 @@ class OnboardingSnapshot {
   final List<TrainingModule> modules;
   final List<CredentialItem> credentials;
   final bool profileLooksComplete;
+  final List<GuardianWaiverRequest> guardianRequests;
 
   static const empty = OnboardingSnapshot(
     volunteerProfileId: null,
@@ -335,6 +474,18 @@ class OnboardingSnapshot {
   bool waiverIsSigned(WaiverItem waiver) {
     final s = signatureFor(waiver);
     return s != null && !s.isExpired;
+  }
+
+  GuardianWaiverRequest? pendingGuardianRequest(WaiverItem waiver) {
+    GuardianWaiverRequest? best;
+    for (final request in guardianRequests) {
+      if (request.waiverId == waiver.id &&
+          request.waiverVersion == waiver.version &&
+          request.isPending) {
+        best = request;
+      }
+    }
+    return best;
   }
 
   List<WaiverItem> get unsignedWaivers =>
@@ -381,11 +532,15 @@ class OnboardingSnapshot {
     }
   }
 
-  bool requirementNeedsVolunteer(OnboardingRequirement r) {
+  bool requirementSubmitted(OnboardingRequirement r) {
     if (requirementIsDone(r)) return false;
-    return r.requirementType == 'waiver' ||
-        r.requirementType == 'training' ||
-        r.requirementType == 'profile';
+    return progressFor(r.id)?.isSubmitted == true;
+  }
+
+  bool requirementNeedsVolunteer(OnboardingRequirement r) {
+    if (requirementIsDone(r) || requirementSubmitted(r)) return false;
+    if (r.requirementType == 'profile') return !profileLooksComplete;
+    return true;
   }
 
   int get completedRequiredCount =>
@@ -411,14 +566,19 @@ class OnboardingSnapshot {
     return completedRequiredCount / requiredCount;
   }
 
-  /// Items the volunteer can act on right now (unsigned waivers, unfinished
-  /// training, incomplete profile steps). Used for badges.
+  /// Items the volunteer can act on right now. Used for badges.
   int get pendingActionCount {
-    var n = unsignedWaivers.length + actionableModules.length;
+    var n =
+        unsignedWaivers
+            .where((w) => pendingGuardianRequest(w) == null)
+            .length +
+        actionableModules.length;
     for (final r in requirements) {
-      if (r.requirementType == 'profile' && requirementNeedsVolunteer(r)) {
-        n++;
+      if (!requirementNeedsVolunteer(r)) continue;
+      if (r.requirementType == 'waiver' || r.requirementType == 'training') {
+        continue;
       }
+      n++;
     }
     return n;
   }

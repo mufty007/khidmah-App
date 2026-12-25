@@ -88,15 +88,110 @@ void main() {
     expect(module.needsAction, isTrue);
   });
 
-  test('unknown completion status still lets the volunteer finish', () {
+  test('assigned training stays open until the volunteer submits', () {
     const module = TrainingModule(
       id: 'm2',
       organizationId: 'org-1',
       name: 'Orientation',
       completionId: 'c2',
-      completionStatus: 'assigned',
+      completionStatus: 'pending',
     );
-    expect(module.status, TrainingStatus.notStarted);
+    expect(module.status, TrainingStatus.inProgress);
     expect(module.needsAction, isTrue);
+  });
+
+  test('passed training waits for staff verification', () {
+    final module = TrainingModule(
+      id: 'm3',
+      organizationId: 'org-1',
+      name: 'Kitchen safety',
+      completionId: 'c3',
+      completionStatus: 'pending',
+      completedAt: DateTime(2026, 12, 20),
+      quizScore: 100,
+    );
+    expect(module.status, TrainingStatus.pending);
+    expect(module.needsAction, isFalse);
+  });
+
+  test('verified training is complete', () {
+    final module = TrainingModule(
+      id: 'm4',
+      organizationId: 'org-1',
+      name: 'Kitchen safety',
+      completionId: 'c4',
+      completionStatus: 'verified',
+      completedAt: DateTime(2026, 12, 20),
+    );
+    expect(module.status, TrainingStatus.completed);
+    expect(module.needsAction, isFalse);
+  });
+
+  test('guardian waiver stays unsigned until the parent authorizes it', () {
+    final guardianWaiver = WaiverItem(
+      id: 'w2',
+      organizationId: 'org-1',
+      title: 'Youth consent',
+      body: 'Parent consent',
+      version: 1,
+      requiresGuardian: true,
+      appliesTo: 'all',
+    );
+    final snap = OnboardingSnapshot(
+      volunteerProfileId: 'vp',
+      fullName: 'Amina',
+      organizations: const [org],
+      requirements: const [],
+      progress: const [],
+      waivers: [guardianWaiver],
+      signatures: const [],
+      modules: const [],
+      credentials: const [],
+      profileLooksComplete: true,
+      guardianRequests: [
+        GuardianWaiverRequest(
+          waiverId: 'w2',
+          waiverVersion: 1,
+          studentName: 'Amina',
+          guardianEmail: 'parent@example.com',
+          status: 'pending',
+          expiresAt: DateTime.now().add(const Duration(days: 7)),
+        ),
+      ],
+    );
+    expect(snap.waiverIsSigned(guardianWaiver), isFalse);
+    expect(snap.pendingGuardianRequest(guardianWaiver), isNotNull);
+    expect(snap.pendingActionCount, 0);
+  });
+
+  test('a submitted onboarding step stops asking the volunteer', () {
+    final snap = OnboardingSnapshot(
+      volunteerProfileId: 'vp',
+      fullName: 'Amina',
+      organizations: const [org],
+      requirements: const [
+        OnboardingRequirement(
+          id: 'r2',
+          organizationId: 'org-1',
+          label: 'Orientation',
+          requirementType: 'orientation',
+          isRequired: true,
+          blocksSignup: false,
+          sortOrder: 1,
+        ),
+      ],
+      progress: const [
+        OnboardingProgress(requirementId: 'r2', status: 'submitted'),
+      ],
+      waivers: const [],
+      signatures: const [],
+      modules: const [],
+      credentials: const [],
+      profileLooksComplete: true,
+    );
+    expect(snap.requirementSubmitted(snap.requirements.first), isTrue);
+    expect(snap.requirementNeedsVolunteer(snap.requirements.first), isFalse);
+    expect(snap.requirementIsDone(snap.requirements.first), isFalse);
+    expect(snap.pendingActionCount, 0);
   });
 }

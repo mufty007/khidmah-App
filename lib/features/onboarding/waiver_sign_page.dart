@@ -8,7 +8,7 @@ import 'package:khidmah/data/models/onboarding_models.dart';
 import 'package:khidmah/features/shared/widgets/khidmah_html.dart';
 import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
-/// Full-screen review and electronic signature for one waiver.
+/// Review and sign one waiver. Guardian waivers are sent to a parent email.
 class WaiverSignPage extends ConsumerStatefulWidget {
   const WaiverSignPage({super.key, required this.waiverId});
 
@@ -20,7 +20,7 @@ class WaiverSignPage extends ConsumerStatefulWidget {
 
 class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
   final _name = TextEditingController();
-  final _guardian = TextEditingController();
+  final _guardianEmail = TextEditingController();
   bool _agreed = false;
   bool _saving = false;
   bool _seeded = false;
@@ -39,7 +39,7 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
   @override
   void dispose() {
     _name.dispose();
-    _guardian.dispose();
+    _guardianEmail.dispose();
     super.dispose();
   }
 
@@ -53,22 +53,14 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
       );
       return;
     }
-    if (waiver.requiresGuardian && _guardian.text.trim().isEmpty) {
-      nfToast(context, 'Enter a parent or guardian name.', error: true);
-      return;
-    }
     setState(() => _saving = true);
     try {
       await ref
           .read(onboardingRepositoryProvider)
-          .signWaiver(
-            waiver: waiver,
-            signedName: _name.text,
-            guardianName: _guardian.text,
-          );
+          .signWaiver(waiver: waiver, signedName: _name.text);
       ref.invalidate(onboardingSnapshotProvider);
       if (!mounted) return;
-      nfToast(context, 'Waiver signed');
+      nfToast(context, 'Waiver signed and sent for review.');
       if (context.canPop()) {
         context.pop();
       } else {
@@ -77,6 +69,35 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
     } catch (e) {
       if (mounted) {
         nfToast(context, 'Couldn’t record the signature. $e', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _sendToParent(WaiverItem waiver) async {
+    if (_saving) return;
+    if (_name.text.trim().isEmpty) {
+      nfToast(context, 'Enter the student name.', error: true);
+      return;
+    }
+    if (!_guardianEmail.text.contains('@')) {
+      nfToast(context, 'Enter the parent or guardian email.', error: true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(onboardingRepositoryProvider).requestGuardianSignature(
+        waiver: waiver,
+        studentName: _name.text,
+        guardianEmail: _guardianEmail.text,
+      );
+      ref.invalidate(onboardingSnapshotProvider);
+      if (!mounted) return;
+      nfToast(context, 'Sent. Your parent or guardian will get an email link.');
+    } catch (e) {
+      if (mounted) {
+        nfToast(context, 'Couldn’t send that. $e', error: true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -141,7 +162,9 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
 
         final signed = data.waiverIsSigned(waiver);
         final sig = data.signatureFor(waiver);
+        final pending = data.pendingGuardianRequest(waiver);
         final looksHtml = waiver.body.contains('<');
+        final guardian = waiver.requiresGuardian;
 
         return NfPage(
           backLabel: 'Onboarding',
@@ -165,8 +188,13 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Signed by ${sig.signedName} on '
-                        '${DateFormat('MMM d, yyyy').format(sig.signedAt.toLocal())}',
+                        [
+                          'Signed by ${sig.signedName} on '
+                              '${DateFormat('MMM d, yyyy').format(sig.signedAt.toLocal())}',
+                          if (sig.guardianName != null &&
+                              sig.guardianName!.isNotEmpty)
+                            'Parent or guardian: ${sig.guardianName}',
+                        ].join('\n'),
                         style: NfType.body(size: 14),
                       ),
                     ),
@@ -174,12 +202,55 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
                 ),
               ),
             if (signed && sig != null) const SizedBox(height: 12),
+            if (!signed && pending != null) ...[
+              NfCard(
+                color: KhidmahColors.greenSoft,
+                shadow: false,
+                child: Text(
+                  'Waiting for ${pending.guardianEmail}. They need to open the email, confirm their name and ${pending.studentName}, then authorize the waiver.',
+                  style: NfType.body(size: 14),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             NfCard(
               child: looksHtml
                   ? KhidmahHtml(waiver.body, textStyle: NfType.body(size: 14.5))
                   : Text(waiver.body, style: NfType.body(size: 14.5)),
             ),
-            if (!signed) ...[
+            if (!signed && guardian) ...[
+              const SizedBox(height: 18),
+              Text(
+                'A parent or guardian has to authorize this waiver. Typing their name here does not sign it.',
+                style: NfType.body(size: 14),
+              ),
+              const SizedBox(height: 14),
+              Text('Student name', style: NfType.label()),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: _fieldDeco('Student full name'),
+              ),
+              const SizedBox(height: 14),
+              Text('Parent or guardian email', style: NfType.label()),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _guardianEmail,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: _fieldDeco('parent@email.com'),
+              ),
+              const SizedBox(height: 12),
+              NfButton(
+                label: pending == null
+                    ? 'Send to parent or guardian'
+                    : 'Send a new link',
+                loading: _saving,
+                onPressed: () => _sendToParent(waiver!),
+              ),
+            ],
+            if (!signed && !guardian) ...[
               const SizedBox(height: 18),
               Text('Type your full legal name', style: NfType.label()),
               const SizedBox(height: 8),
@@ -188,16 +259,6 @@ class _WaiverSignPageState extends ConsumerState<WaiverSignPage> {
                 textCapitalization: TextCapitalization.words,
                 decoration: _fieldDeco('Full name'),
               ),
-              if (waiver.requiresGuardian) ...[
-                const SizedBox(height: 14),
-                Text('Parent or guardian name', style: NfType.label()),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _guardian,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: _fieldDeco('Guardian name'),
-                ),
-              ],
               const SizedBox(height: 8),
               CheckboxListTile(
                 value: _agreed,
