@@ -184,7 +184,10 @@ class GuardianWaiverRequest {
       GuardianWaiverRequest(
         waiverId: m['waiver_id'] as String,
         waiverVersion: (m['waiver_version'] as num?)?.toInt() ?? 1,
-        studentName: (m['student_name'] as String?) ?? '',
+        studentName:
+            (m['student_signed_name'] as String?) ??
+            (m['student_name'] as String?) ??
+            '',
         guardianEmail: (m['guardian_email'] as String?) ?? '',
         status: (m['status'] as String?) ?? 'pending',
         expiresAt:

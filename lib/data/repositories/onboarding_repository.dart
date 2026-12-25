@@ -136,7 +136,7 @@ class OnboardingRepository {
         () => _client
             .from('waiver_guardian_requests')
             .select(
-              'waiver_id, waiver_version, student_name, guardian_email, status, expires_at',
+              'waiver_id, waiver_version, student_signed_name, guardian_email, status, expires_at',
             )
             .eq('volunteer_profile_id', vpId)
             .eq('status', 'pending'),
@@ -374,39 +374,46 @@ class OnboardingRepository {
     }
     final name = studentName.trim();
     final email = guardianEmail.trim();
-    if (name.isEmpty) {
+    if (name.length < 2) {
       throw StateError('Enter the student name.');
     }
-    if (!email.contains('@')) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
       throw StateError('Enter the parent or guardian email.');
     }
     try {
       final response = await _client.functions.invoke(
-        'guardian-waiver',
+        'request-guardian-waiver',
         body: {
-          'action': 'request',
-          'waiver_id': waiver.id,
-          'student_name': name,
-          'guardian_email': email,
+          'waiverId': waiver.id,
+          'signedName': name,
+          'guardianEmail': email,
+          'agreed': true,
+          'origin': 'https://khidmahapp.com',
         },
       );
-      final data = response.data;
-      if (response.status >= 400) {
-        final message = data is Map && data['error'] is String
-            ? data['error'] as String
-            : 'Could not send the parent email.';
-        throw StateError(message);
-      }
-      if (data is Map && data['error'] is String) {
-        throw StateError(data['error'] as String);
-      }
+      final message = _functionError(response.data);
+      if (message != null) throw StateError(message);
     } on FunctionException catch (e) {
-      final details = e.details;
-      if (details is Map && details['error'] is String) {
-        throw StateError(details['error'] as String);
-      }
-      throw StateError('Could not send the parent email.');
+      throw StateError(
+        _functionError(e.details) ?? 'Could not send the parent email.',
+      );
     }
+  }
+
+  String? _functionError(dynamic data) {
+    if (data is Map && data['error'] is String) {
+      final message = (data['error'] as String).trim();
+      return message.isEmpty ? null : message;
+    }
+    if (data is String && data.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(data);
+        return _functionError(decoded);
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
   }
 
   Future<TrainingSubmitResult> submitTraining({
