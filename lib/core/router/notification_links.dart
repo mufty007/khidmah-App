@@ -49,12 +49,8 @@ String? volunteerRouteFromNotificationLink(String? link) {
   if (path.contains('points')) {
     return '/profile/growth?tab=points';
   }
-  if (path.contains('growth')) {
-    return '/profile/growth';
-  }
-  if (path.contains('onboarding') || path.contains('waiver')) {
-    return '/profile/onboarding';
-  }
+  // Web training lives under /volunteer/growth/training/:id. Match it
+  // before the generic growth page, or Open lands on Growth & Rewards.
   final trainingId = RegExp(
     r'training/([a-f0-9-]{36})',
     caseSensitive: false,
@@ -62,6 +58,12 @@ String? volunteerRouteFromNotificationLink(String? link) {
   if (trainingId != null) return '/profile/training/$trainingId';
   if (path.contains('training')) {
     return '/profile/training';
+  }
+  if (path.contains('onboarding') || path.contains('waiver')) {
+    return '/profile/onboarding';
+  }
+  if (path.contains('growth')) {
+    return '/profile/growth';
   }
   if (path.contains('profile') || path.contains('settings')) {
     return '/profile';
@@ -82,17 +84,17 @@ String? volunteerRouteFromNotificationLink(String? link) {
     if (sub.startsWith('reward')) return '/profile/growth?tab=rewards';
     if (sub.startsWith('kudos')) return '/profile/growth?tab=kudos';
     if (sub.startsWith('points')) return '/profile/growth?tab=points';
-    if (sub.startsWith('growth')) return '/profile/growth';
-    if (sub.startsWith('onboarding') || sub.startsWith('waiver')) {
-      return '/profile/onboarding';
-    }
-    if (sub.startsWith('training')) {
+    if (sub.contains('training')) {
       final id = RegExp(
         r'training/([a-f0-9-]{36})',
         caseSensitive: false,
       ).firstMatch(sub)?.group(1);
       return id == null ? '/profile/training' : '/profile/training/$id';
     }
+    if (sub.startsWith('onboarding') || sub.startsWith('waiver')) {
+      return '/profile/onboarding';
+    }
+    if (sub.startsWith('growth')) return '/profile/growth';
     if (sub.startsWith('profile')) return '/profile';
     return '/home';
   }

@@ -1460,7 +1460,8 @@ class NfChip extends StatelessWidget {
 }
 
 /// Horizontally scrolling chip row that bleeds to the screen edges.
-class NfChipBar extends StatelessWidget {
+/// The selected pill scrolls into view when Next or Previous changes it.
+class NfChipBar extends StatefulWidget {
   const NfChipBar({
     super.key,
     required this.labels,
@@ -1474,18 +1475,63 @@ class NfChipBar extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
+  State<NfChipBar> createState() => _NfChipBarState();
+}
+
+class _NfChipBarState extends State<NfChipBar> {
+  final _keys = <int, GlobalKey>{};
+
+  GlobalKey _keyFor(int index) => _keys.putIfAbsent(index, GlobalKey.new);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+  }
+
+  @override
+  void didUpdateWidget(covariant NfChipBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected ||
+        oldWidget.labels.length != widget.labels.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+    }
+  }
+
+  void _revealSelected() {
+    if (!mounted || widget.labels.isEmpty) return;
+    final index = widget.selected.clamp(0, widget.labels.length - 1);
+    final chipContext = _keyFor(index).currentContext;
+    if (chipContext == null) return;
+    Scrollable.ensureVisible(
+      chipContext,
+      alignment: 0.35,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 36,
-      child: ListView.separated(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: padding,
-        itemCount: labels.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) => NfChip(
-          label: labels[i],
-          selected: i == selected,
-          onTap: () => onSelected(i),
+        padding: widget.padding,
+        child: Row(
+          children: [
+            for (var i = 0; i < widget.labels.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              KeyedSubtree(
+                key: _keyFor(i),
+                child: NfChip(
+                  label: widget.labels[i],
+                  selected: i == widget.selected,
+                  onTap: () => widget.onSelected(i),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

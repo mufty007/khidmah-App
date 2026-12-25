@@ -7,11 +7,18 @@ import 'package:khidmah/data/models/onboarding_models.dart';
 import 'package:khidmah/features/shared/widgets/nightfall.dart';
 
 /// Training modules assigned by the volunteer's organizations.
-class TrainingHubPage extends ConsumerWidget {
+class TrainingHubPage extends ConsumerStatefulWidget {
   const TrainingHubPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TrainingHubPage> createState() => _TrainingHubPageState();
+}
+
+class _TrainingHubPageState extends ConsumerState<TrainingHubPage> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final snap = ref.watch(onboardingSnapshotProvider);
 
     return snap.when(
@@ -31,6 +38,10 @@ class TrainingHubPage extends ConsumerWidget {
         final done = data.modules
             .where((m) => m.status == TrainingStatus.completed)
             .length;
+        final visible = [
+          for (final m in data.modules)
+            if (_matchesTab(m.status, _tab)) m,
+        ];
         return NfPage(
           backLabel: 'Back',
           onBack: () => context.canPop() ? context.pop() : context.go('/home'),
@@ -48,6 +59,12 @@ class TrainingHubPage extends ConsumerWidget {
                     'Modules from your organizations will appear here when they are published.',
               )
             else ...[
+              NfSegmented(
+                labels: const ['To do', 'Waiting', 'Done'],
+                selected: _tab,
+                onSelected: (i) => setState(() => _tab = i),
+              ),
+              const SizedBox(height: 14),
               NfCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,29 +93,58 @@ class TrainingHubPage extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              NfListCard(
-                children: [
-                  for (final m in data.modules)
-                    NfRow(
-                      leading: NfIconTile(
-                        icon: _icon(m.status),
-                        tone: _tone(m.status),
-                        size: 40,
-                        radius: 12,
+              if (visible.isEmpty)
+                NfEmpty(
+                  icon: Icons.school_outlined,
+                  title: _emptyTitle(_tab),
+                  message: _emptyMessage(_tab),
+                )
+              else
+                NfListCard(
+                  children: [
+                    for (final m in visible)
+                      NfRow(
+                        leading: NfIconTile(
+                          icon: _icon(m.status),
+                          tone: _tone(m.status),
+                          size: 40,
+                          radius: 12,
+                        ),
+                        title: m.name,
+                        subtitle:
+                            '${data.orgName(m.organizationId)} · ${m.statusLabel} · ${m.lessonSummary}',
+                        onTap: () => context.push('/profile/training/${m.id}'),
                       ),
-                      title: m.name,
-                      subtitle:
-                          '${data.orgName(m.organizationId)} · ${m.statusLabel} · ${m.lessonSummary}',
-                      onTap: () => context.push('/profile/training/${m.id}'),
-                    ),
-                ],
-              ),
+                  ],
+                ),
             ],
+            const SizedBox(height: 96),
           ],
         );
       },
     );
   }
+
+  bool _matchesTab(TrainingStatus status, int tab) => switch (tab) {
+    0 =>
+      status == TrainingStatus.notStarted ||
+          status == TrainingStatus.inProgress ||
+          status == TrainingStatus.expired,
+    1 => status == TrainingStatus.pending,
+    _ => status == TrainingStatus.completed,
+  };
+
+  String _emptyTitle(int tab) => switch (tab) {
+    1 => 'Nothing waiting',
+    2 => 'No verified modules yet',
+    _ => 'No modules to finish',
+  };
+
+  String _emptyMessage(int tab) => switch (tab) {
+    1 => 'Submitted modules wait here until an admin or coordinator verifies them.',
+    2 => 'Verified modules will appear here.',
+    _ => 'Assigned modules that still need reading, a quiz, or a video will appear here.',
+  };
 
   IconData _icon(TrainingStatus s) => switch (s) {
     TrainingStatus.notStarted => Icons.menu_book_outlined,

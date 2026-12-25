@@ -10,7 +10,9 @@ import 'package:khidmah/features/shared/widgets/nightfall.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// One assigned module: reading, required videos, quiz, then submit to staff.
+enum _LessonTab { reading, video, quiz, submit }
+
+/// One assigned module: reading issues, videos, quiz, then submit to staff.
 class TrainingDetailPage extends ConsumerStatefulWidget {
   const TrainingDetailPage({super.key, required this.moduleId});
 
@@ -21,6 +23,7 @@ class TrainingDetailPage extends ConsumerStatefulWidget {
 }
 
 class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
+  final _scroll = ScrollController();
   TrainingLesson? _lesson;
   bool _loading = true;
   bool _saving = false;
@@ -28,12 +31,22 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
   final _openedVideos = <String>{};
   final _watchedVideos = <String>{};
   final _answers = <String, int>{};
+  final _seenSections = <int>{};
   TrainingSubmitResult? _result;
+  _LessonTab _tab = _LessonTab.reading;
+  int _sectionIndex = 0;
+  int _quizIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -50,10 +63,50 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
         ..addAll(watched);
       _openedVideos.addAll(watched);
       _loading = false;
+      _tab = _firstTab(lesson);
+      _sectionIndex = 0;
+      _quizIndex = 0;
+      _seenSections
+        ..clear()
+        ..add(0);
     });
   }
 
+  _LessonTab _firstTab(TrainingLesson? lesson) {
+    if (lesson == null) return _LessonTab.reading;
+    if (lesson.hasReading) return _LessonTab.reading;
+    if (lesson.hasVideo) return _LessonTab.video;
+    if (lesson.hasQuiz && lesson.canSubmit) return _LessonTab.quiz;
+    return lesson.canSubmit ? _LessonTab.submit : _LessonTab.reading;
+  }
+
   String get _watchKey => 'training_watched_${widget.moduleId}';
+
+  List<TrainingSection> _sections(TrainingLesson lesson) =>
+      splitTrainingSections(lesson.readingText);
+
+  bool _readAllSections(TrainingLesson lesson) {
+    final sections = _sections(lesson);
+    if (sections.length <= 1) return true;
+    return _seenSections.length >= sections.length;
+  }
+
+  void _selectTab(_LessonTab tab) {
+    setState(() => _tab = tab);
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+  }
+
+  void _selectSection(int index, int total) {
+    setState(() {
+      _sectionIndex = index.clamp(0, total - 1);
+      _seenSections.add(_sectionIndex);
+    });
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+  }
 
   Future<void> _openVideo(String url) async {
     final uri = Uri.tryParse(url);
@@ -82,18 +135,28 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
 
   Future<void> _submit(TrainingLesson lesson) async {
     if (_saving) return;
+    if (lesson.hasReading && !_readAllSections(lesson)) {
+      nfToast(context, 'Open every reading tab before you submit.', error: true);
+      _selectTab(_LessonTab.reading);
+      return;
+    }
     if (lesson.hasReading && !_readConfirmed) {
       nfToast(context, 'Confirm that you finished the reading.', error: true);
+      _selectTab(_LessonTab.submit);
       return;
     }
     if (lesson.hasVideo &&
         lesson.videoUrls.any((url) => !_watchedVideos.contains(url))) {
       nfToast(context, 'Watch each video, then confirm you finished it.', error: true);
+      _selectTab(_LessonTab.video);
       return;
     }
     if (lesson.hasQuiz &&
         lesson.quiz.any((q) => !_answers.containsKey(q.id))) {
       nfToast(context, 'Answer every quiz question.', error: true);
+      _selectTab(_LessonTab.quiz);
+      final missing = lesson.quiz.indexWhere((q) => !_answers.containsKey(q.id));
+      if (missing >= 0) setState(() => _quizIndex = missing);
       return;
     }
 
@@ -123,6 +186,7 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
           'Score ${result.score}%. You need ${result.passScore}% to pass.',
           error: true,
         );
+        _selectTab(_LessonTab.quiz);
       }
     } catch (e) {
       if (mounted) {
@@ -164,10 +228,14 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
         ) ??
         'Organization';
     final canAct = lesson.canSubmit;
-    final reading = lesson.readingText;
-    final looksHtml = reading.contains('<');
+    final tabs = _tabsFor(lesson);
+    final activeTab = tabs.contains(_tab)
+        ? _tab
+        : (tabs.isEmpty ? _LessonTab.reading : tabs.first);
+    final sections = _sections(lesson);
 
     return NfPage(
+      controller: _scroll,
       backLabel: 'Training',
       onBack: () =>
           context.canPop() ? context.pop() : context.go('/profile/training'),
@@ -207,8 +275,13 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
         ),
         if (lesson.description != null &&
             lesson.description != lesson.content) ...[
-          const SizedBox(height: 12),
-          Text(lesson.description!, style: NfType.meta(size: 13.5)),
+          const SizedBox(height: 10),
+          Text(
+            lesson.description!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: NfType.meta(size: 13.5),
+          ),
         ],
         if (lesson.quizScore != null) ...[
           const SizedBox(height: 12),
@@ -219,139 +292,39 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
             ),
           ),
         ],
-        const NfSectionHeader(title: 'Steps'),
-        NfListCard(
-          children: [
-            if (lesson.hasReading)
-              NfRow(
-                leading: NfIconTile(
-                  icon: _readConfirmed || !canAct
-                      ? Icons.check_rounded
-                      : Icons.menu_book_outlined,
-                  tone: _readConfirmed || !canAct
-                      ? KhidmahTone.green
-                      : KhidmahTone.amber,
-                  size: 40,
-                  radius: 12,
-                ),
-                title: 'Reading',
-                subtitle: 'Read the lesson before you submit.',
-                chevron: false,
+        if (tabs.length > 1) ...[
+          const SizedBox(height: 16),
+          if (tabs.length <= 3)
+            NfSegmented(
+              labels: [for (final tab in tabs) _tabLabel(tab)],
+              selected: tabs.indexOf(activeTab),
+              onSelected: (i) => _selectTab(tabs[i]),
+            )
+          else
+            NfFullBleed(
+              child: NfChipBar(
+                labels: [for (final tab in tabs) _tabLabel(tab)],
+                selected: tabs.indexOf(activeTab),
+                onSelected: (i) => _selectTab(tabs[i]),
               ),
-            if (lesson.hasVideo)
-              NfRow(
-                leading: NfIconTile(
-                  icon: lesson.videoUrls.every(_watchedVideos.contains) || !canAct
-                      ? Icons.check_rounded
-                      : Icons.play_circle_outline_rounded,
-                  tone: lesson.videoUrls.every(_watchedVideos.contains) || !canAct
-                      ? KhidmahTone.green
-                      : KhidmahTone.amber,
-                  size: 40,
-                  radius: 12,
-                ),
-                title: 'Video',
-                subtitle: lesson.videoUrls.length == 1
-                    ? 'Watch the required video.'
-                    : 'Watch all ${lesson.videoUrls.length} required videos.',
-                chevron: false,
-              ),
-            if (lesson.hasQuiz)
-              NfRow(
-                leading: NfIconTile(
-                  icon: lesson.quiz.every((q) => _answers.containsKey(q.id)) ||
-                          !canAct
-                      ? Icons.check_rounded
-                      : Icons.quiz_outlined,
-                  tone: lesson.quiz.every((q) => _answers.containsKey(q.id)) ||
-                          !canAct
-                      ? KhidmahTone.green
-                      : KhidmahTone.amber,
-                  size: 40,
-                  radius: 12,
-                ),
-                title: 'Quiz',
-                subtitle: 'Answer every question. Pass mark ${lesson.passScore}%.',
-                chevron: false,
-              ),
-            NfRow(
-              leading: const NfIconTile(
-                icon: Icons.send_outlined,
-                size: 40,
-                radius: 12,
-              ),
-              title: 'Submit',
-              subtitle: lesson.requiresVerification
-                  ? 'Send it to an admin or coordinator to verify.'
-                  : 'Submit when every required step is done.',
-              chevron: false,
             ),
-          ],
-        ),
-        if (lesson.hasReading) ...[
-          const NfSectionHeader(title: 'Reading'),
-          NfCard(
-            child: looksHtml
-                ? KhidmahHtml(reading, textStyle: NfType.body(size: 14.5))
-                : Text(reading, style: NfType.body(size: 14.5)),
+        ],
+        if (tabs.isEmpty) ...[
+          const SizedBox(height: 16),
+          const NfEmpty(
+            icon: Icons.check_circle_outline_rounded,
+            title: 'This module is done',
+            message: 'There is no reading left to open.',
           ),
         ],
-        if (lesson.hasVideo) ...[
-          const NfSectionHeader(title: 'Video'),
-          for (final url in lesson.videoUrls) ...[
-            NfCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Required video', style: NfType.title(size: 15)),
-                  const SizedBox(height: 4),
-                  Text(url, style: NfType.meta(size: 12.5)),
-                  const SizedBox(height: 12),
-                  NfButton(
-                    label: _openedVideos.contains(url) ? 'Watch again' : 'Watch video',
-                    icon: Icons.play_arrow_rounded,
-                    style: NfButtonStyle.night,
-                    onPressed: () => _openVideo(url),
-                  ),
-                  if (canAct) ...[
-                    const SizedBox(height: 4),
-                    CheckboxListTile(
-                      value: _watchedVideos.contains(url),
-                      onChanged: _openedVideos.contains(url)
-                          ? (v) => _markWatched(url, v ?? false)
-                          : null,
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      activeColor: KhidmahColors.night,
-                      title: Text(
-                        _openedVideos.contains(url)
-                            ? 'I watched this video.'
-                            : 'Open the video first, then confirm you watched it.',
-                        style: NfType.body(size: 13.5),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-        ],
-        if (lesson.hasQuiz && canAct) ...[
-          const NfSectionHeader(title: 'Quiz'),
-          for (var i = 0; i < lesson.quiz.length; i++) ...[
-            _QuizCard(
-              index: i,
-              question: lesson.quiz[i],
-              selected: _answers[lesson.quiz[i].id],
-              onSelect: (value) =>
-                  setState(() => _answers[lesson.quiz[i].id] = value),
-            ),
-            const SizedBox(height: 10),
-          ],
-        ],
-        if (lesson.requiredForSkills.isNotEmpty) ...[
-          const SizedBox(height: 4),
+        if (activeTab == _LessonTab.reading && tabs.contains(_LessonTab.reading))
+          ..._readingTab(lesson, sections, canAct, tabs),
+        if (activeTab == _LessonTab.video) ..._videoTab(lesson, canAct, tabs),
+        if (activeTab == _LessonTab.quiz) ..._quizTab(lesson, tabs),
+        if (activeTab == _LessonTab.submit) ..._submitTab(lesson),
+        if (lesson.requiredForSkills.isNotEmpty &&
+            activeTab == _LessonTab.submit) ...[
+          const SizedBox(height: 12),
           NfCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,7 +355,8 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
             ),
           ),
         ],
-        if (lesson.expiresAfterDays != null) ...[
+        if (lesson.expiresAfterDays != null &&
+            activeTab == _LessonTab.submit) ...[
           const SizedBox(height: 12),
           NfCard(
             child: Text(
@@ -391,7 +365,7 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
             ),
           ),
         ],
-        if (lesson.completedAt != null) ...[
+        if (lesson.completedAt != null && !canAct) ...[
           const SizedBox(height: 12),
           NfCard(
             child: Text(
@@ -404,48 +378,349 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
             ),
           ),
         ],
-        if (_result != null && !_result!.passed) ...[
-          const SizedBox(height: 12),
-          NfCard(
-            color: KhidmahColors.roseSoft,
-            shadow: false,
-            child: Text(
-              'You scored ${_result!.score}%. Review the lesson and try the quiz again.',
-              style: NfType.body(size: 14),
-            ),
+        const SizedBox(height: 96),
+      ],
+    );
+  }
+
+  List<_LessonTab> _tabsFor(TrainingLesson lesson) {
+    return [
+      if (lesson.hasReading) _LessonTab.reading,
+      if (lesson.hasVideo) _LessonTab.video,
+      if (lesson.hasQuiz && lesson.canSubmit) _LessonTab.quiz,
+      if (lesson.canSubmit) _LessonTab.submit,
+    ];
+  }
+
+  String _tabLabel(_LessonTab tab) => switch (tab) {
+    _LessonTab.reading => 'Reading',
+    _LessonTab.video => 'Video',
+    _LessonTab.quiz => 'Quiz',
+    _LessonTab.submit => 'Submit',
+  };
+
+  List<Widget> _readingTab(
+    TrainingLesson lesson,
+    List<TrainingSection> sections,
+    bool canAct,
+    List<_LessonTab> tabs,
+  ) {
+    if (sections.isEmpty) {
+      return [
+        const SizedBox(height: 18),
+        const NfEmpty(
+          icon: Icons.menu_book_outlined,
+          title: 'No reading yet',
+          message: 'Your coordinator has not added a lesson for this module.',
+        ),
+      ];
+    }
+    final index = _sectionIndex.clamp(0, sections.length - 1);
+    final section = sections[index];
+    final looksHtml = section.body.contains('<');
+    final last = index == sections.length - 1;
+    return [
+      if (sections.length > 1) ...[
+        const SizedBox(height: 16),
+        NfFullBleed(
+          child: NfChipBar(
+            labels: [for (final s in sections) s.title],
+            selected: index,
+            onSelected: (i) => _selectSection(i, sections.length),
           ),
-        ],
-        if (canAct) ...[
-          if (lesson.hasReading) ...[
-            const SizedBox(height: 8),
-            CheckboxListTile(
-              value: _readConfirmed,
-              onChanged: (v) => setState(() => _readConfirmed = v ?? false),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: KhidmahColors.night,
-              title: Text(
-                'I finished the reading.',
-                style: NfType.body(size: 13.5),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Issue ${index + 1} of ${sections.length}',
+          style: NfType.meta(size: 13),
+        ),
+      ] else
+        const SizedBox(height: 16),
+      NfCard(
+        child: looksHtml
+            ? KhidmahHtml(section.body, textStyle: NfType.body(size: 14.5))
+            : Text(section.body, style: NfType.body(size: 14.5)),
+      ),
+      if (sections.length > 1) ...[
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            if (index > 0) ...[
+              Expanded(
+                child: NfButton(
+                  label: 'Previous',
+                  style: NfButtonStyle.outline,
+                  height: 48,
+                  onPressed: () => _selectSection(index - 1, sections.length),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: NfButton(
+                label: last ? _nextAfterReading(lesson, tabs) : 'Next issue',
+                height: 48,
+                onPressed: () {
+                  if (!last) {
+                    _selectSection(index + 1, sections.length);
+                    return;
+                  }
+                  final next = _nextTab(tabs, _LessonTab.reading);
+                  if (next != null) _selectTab(next);
+                },
               ),
             ),
           ],
-          const SizedBox(height: 8),
-          NfButton(
-            label: lesson.expired ? 'Submit renewal' : 'Mark done and submit',
-            loading: _saving,
-            onPressed: () => _submit(lesson),
+        ),
+      ] else if (canAct) ...[
+        const SizedBox(height: 14),
+        NfButton(
+          label: _nextAfterReading(lesson, tabs),
+          onPressed: () {
+            final next = _nextTab(tabs, _LessonTab.reading);
+            if (next != null) _selectTab(next);
+          },
+        ),
+      ],
+    ];
+  }
+
+  String _nextAfterReading(TrainingLesson lesson, List<_LessonTab> tabs) {
+    final next = _nextTab(tabs, _LessonTab.reading);
+    if (next == _LessonTab.video) return 'Continue to video';
+    if (next == _LessonTab.quiz) return 'Continue to quiz';
+    if (next == _LessonTab.submit) return 'Continue to submit';
+    return 'Done reading';
+  }
+
+  List<Widget> _videoTab(
+    TrainingLesson lesson,
+    bool canAct,
+    List<_LessonTab> tabs,
+  ) {
+    return [
+      const SizedBox(height: 16),
+      for (final url in lesson.videoUrls) ...[
+        NfCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Required video', style: NfType.title(size: 15)),
+              const SizedBox(height: 4),
+              Text(url, style: NfType.meta(size: 12.5)),
+              const SizedBox(height: 12),
+              NfButton(
+                label: _openedVideos.contains(url) ? 'Watch again' : 'Watch video',
+                icon: Icons.play_arrow_rounded,
+                style: NfButtonStyle.night,
+                onPressed: () => _openVideo(url),
+              ),
+              if (canAct) ...[
+                const SizedBox(height: 4),
+                CheckboxListTile(
+                  value: _watchedVideos.contains(url),
+                  onChanged: _openedVideos.contains(url)
+                      ? (v) => _markWatched(url, v ?? false)
+                      : null,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: KhidmahColors.night,
+                  title: Text(
+                    _openedVideos.contains(url)
+                        ? 'I watched this video.'
+                        : 'Open the video first, then confirm you watched it.',
+                    style: NfType.body(size: 13.5),
+                  ),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            lesson.requiresVerification
-                ? 'Submitting sends this to your admin and coordinators.'
-                : 'Submitting records that you finished this module.',
-            style: NfType.meta(size: 13),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (canAct)
+        NfButton(
+          label: lesson.hasQuiz ? 'Continue to quiz' : 'Continue to submit',
+          onPressed: () {
+            final next = _nextTab(tabs, _LessonTab.video);
+            if (next != null) _selectTab(next);
+          },
+        ),
+    ];
+  }
+
+  List<Widget> _quizTab(TrainingLesson lesson, List<_LessonTab> tabs) {
+    final index = _quizIndex.clamp(0, lesson.quiz.length - 1);
+    final question = lesson.quiz[index];
+    final answered = lesson.quiz.where((q) => _answers.containsKey(q.id)).length;
+    final last = index == lesson.quiz.length - 1;
+    return [
+      const SizedBox(height: 16),
+      Text(
+        'Question ${index + 1} of ${lesson.quiz.length} · $answered answered · pass mark ${lesson.passScore}%',
+        style: NfType.meta(size: 13),
+      ),
+      const SizedBox(height: 10),
+      NfFullBleed(
+        child: NfChipBar(
+          labels: [
+            for (var i = 0; i < lesson.quiz.length; i++)
+              _answers.containsKey(lesson.quiz[i].id) ? 'Q${i + 1} ✓' : 'Q${i + 1}',
+          ],
+          selected: index,
+          onSelected: (i) => setState(() => _quizIndex = i),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _QuizCard(
+        index: index,
+        question: question,
+        selected: _answers[question.id],
+        onSelect: (value) => setState(() => _answers[question.id] = value),
+      ),
+      if (_result != null && !_result!.passed) ...[
+        const SizedBox(height: 12),
+        NfCard(
+          color: KhidmahColors.roseSoft,
+          shadow: false,
+          child: Text(
+            'You scored ${_result!.score}%. Review the reading and try again.',
+            style: NfType.body(size: 14),
+          ),
+        ),
+      ],
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          if (index > 0) ...[
+            Expanded(
+              child: NfButton(
+                label: 'Previous',
+                style: NfButtonStyle.outline,
+                height: 48,
+                onPressed: () => setState(() => _quizIndex = index - 1),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: NfButton(
+              label: last ? 'Continue to submit' : 'Next question',
+              height: 48,
+              onPressed: () {
+                if (!last) {
+                  setState(() => _quizIndex = index + 1);
+                  return;
+                }
+                final next = _nextTab(tabs, _LessonTab.quiz);
+                if (next != null) _selectTab(next);
+              },
+            ),
           ),
         ],
+      ),
+    ];
+  }
+
+  List<Widget> _submitTab(TrainingLesson lesson) {
+    final sections = _sections(lesson);
+    final readingReady = !lesson.hasReading ||
+        (_readConfirmed && _readAllSections(lesson));
+    final videosReady = !lesson.hasVideo ||
+        lesson.videoUrls.every(_watchedVideos.contains);
+    final quizReady =
+        !lesson.hasQuiz || lesson.quiz.every((q) => _answers.containsKey(q.id));
+    return [
+      const SizedBox(height: 16),
+      NfListCard(
+        children: [
+          if (lesson.hasReading)
+            NfRow(
+              leading: NfIconTile(
+                icon: readingReady ? Icons.check_rounded : Icons.menu_book_outlined,
+                tone: readingReady ? KhidmahTone.green : KhidmahTone.amber,
+                size: 40,
+                radius: 12,
+              ),
+              title: 'Reading',
+              subtitle: sections.length > 1
+                  ? '${_seenSections.length} of ${sections.length} issues opened'
+                  : 'Confirm you finished the lesson.',
+              chevron: false,
+              onTap: () => _selectTab(_LessonTab.reading),
+            ),
+          if (lesson.hasVideo)
+            NfRow(
+              leading: NfIconTile(
+                icon: videosReady
+                    ? Icons.check_rounded
+                    : Icons.play_circle_outline_rounded,
+                tone: videosReady ? KhidmahTone.green : KhidmahTone.amber,
+                size: 40,
+                radius: 12,
+              ),
+              title: 'Video',
+              subtitle: videosReady
+                  ? 'Every required video is confirmed.'
+                  : 'Watch and confirm each video.',
+              chevron: false,
+              onTap: () => _selectTab(_LessonTab.video),
+            ),
+          if (lesson.hasQuiz)
+            NfRow(
+              leading: NfIconTile(
+                icon: quizReady ? Icons.check_rounded : Icons.quiz_outlined,
+                tone: quizReady ? KhidmahTone.green : KhidmahTone.amber,
+                size: 40,
+                radius: 12,
+              ),
+              title: 'Quiz',
+              subtitle: quizReady
+                  ? 'Every question is answered.'
+                  : 'Answer every question before you submit.',
+              chevron: false,
+              onTap: () => _selectTab(_LessonTab.quiz),
+            ),
+        ],
+      ),
+      if (lesson.hasReading) ...[
+        const SizedBox(height: 8),
+        CheckboxListTile(
+          value: _readConfirmed,
+          onChanged: _readAllSections(lesson)
+              ? (v) => setState(() => _readConfirmed = v ?? false)
+              : null,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          activeColor: KhidmahColors.night,
+          title: Text(
+            _readAllSections(lesson)
+                ? 'I finished the reading.'
+                : 'Open every reading tab first, then confirm.',
+            style: NfType.body(size: 13.5),
+          ),
+        ),
       ],
-    );
+      const SizedBox(height: 8),
+      NfButton(
+        label: lesson.expired ? 'Submit renewal' : 'Mark done and submit',
+        loading: _saving,
+        onPressed: () => _submit(lesson),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        lesson.requiresVerification
+            ? 'Submitting sends this to your admin and coordinators.'
+            : 'Submitting records that you finished this module.',
+        style: NfType.meta(size: 13),
+      ),
+    ];
+  }
+
+  _LessonTab? _nextTab(List<_LessonTab> tabs, _LessonTab current) {
+    final index = tabs.indexOf(current);
+    if (index < 0 || index + 1 >= tabs.length) return null;
+    return tabs[index + 1];
   }
 
   String _statusTitle(TrainingLesson lesson) {
@@ -461,7 +736,7 @@ class _TrainingDetailPageState extends ConsumerState<TrainingDetailPage> {
     if (lesson.awaitingVerification) {
       return 'An admin or coordinator still needs to verify this.';
     }
-    return 'Finish the reading, videos, and quiz, then submit.';
+    return 'Open each tab, finish the steps, then submit.';
   }
 }
 

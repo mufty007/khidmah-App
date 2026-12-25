@@ -1,6 +1,14 @@
 /// Lesson pieces a volunteer works through: reading, video, then quiz.
 library;
 
+/// One readable piece of a lesson, usually a heading or a short paragraph.
+class TrainingSection {
+  const TrainingSection({required this.title, required this.body});
+
+  final String title;
+  final String body;
+}
+
 class TrainingQuizQuestion {
   const TrainingQuizQuestion({
     required this.id,
@@ -150,6 +158,73 @@ class TrainingSubmitResult {
         correct: (m['correct'] as num?)?.toInt(),
         total: (m['total'] as num?)?.toInt(),
       );
+}
+
+/// Splits a lesson into short sections so a volunteer can move through
+/// one issue at a time. HTML stays as a single reading.
+List<TrainingSection> splitTrainingSections(String? raw) {
+  final text = raw?.trim() ?? '';
+  if (text.isEmpty) return const [];
+  if (text.contains('<') && text.contains('>')) {
+    return [TrainingSection(title: 'Reading', body: text)];
+  }
+
+  final headed = _splitByHeadings(text);
+  if (headed.length >= 2) return headed;
+
+  final paragraphs = text
+      .split(RegExp(r'\n\s*\n'))
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (paragraphs.length < 2) {
+    return [TrainingSection(title: 'Reading', body: text)];
+  }
+  return [
+    for (var i = 0; i < paragraphs.length; i++)
+      TrainingSection(
+        title: trainingSectionTitle(paragraphs[i], i),
+        body: paragraphs[i],
+      ),
+  ];
+}
+
+String trainingSectionTitle(String body, int index) {
+  final firstLine = body.split('\n').first.trim();
+  final heading = firstLine.replaceFirst(RegExp(r'^#{1,3}\s+'), '');
+  final sentence = heading.split(RegExp(r'[.!?]')).first.trim();
+  final source = sentence.isNotEmpty ? sentence : heading;
+  if (source.isEmpty) return 'Part ${index + 1}';
+  if (source.length <= 22) return source;
+  final cut = source.substring(0, 22);
+  final space = cut.lastIndexOf(' ');
+  final clipped = (space >= 10 ? cut.substring(0, space) : cut).trim();
+  return '$clipped…';
+}
+
+List<TrainingSection> _splitByHeadings(String text) {
+  final heading = RegExp(r'^#{1,3}\s+(.+)$', multiLine: true);
+  final matches = heading.allMatches(text).toList();
+  if (matches.isEmpty) return const [];
+
+  final sections = <TrainingSection>[];
+  final lead = text.substring(0, matches.first.start).trim();
+  if (lead.isNotEmpty) {
+    sections.add(TrainingSection(title: trainingSectionTitle(lead, 0), body: lead));
+  }
+  for (var i = 0; i < matches.length; i++) {
+    final title = matches[i].group(1)!.trim();
+    final start = matches[i].end;
+    final end = i + 1 < matches.length ? matches[i + 1].start : text.length;
+    final body = text.substring(start, end).trim();
+    sections.add(
+      TrainingSection(
+        title: title.isEmpty ? 'Part ${sections.length + 1}' : title,
+        body: body.isEmpty ? title : body,
+      ),
+    );
+  }
+  return sections;
 }
 
 List<TrainingQuizQuestion> parsePublicQuiz(dynamic raw) {

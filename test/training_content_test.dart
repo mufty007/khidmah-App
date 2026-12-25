@@ -27,6 +27,31 @@ void main() {
     expect(quiz.first.options, hasLength(2));
   });
 
+  test('lesson paragraphs become separate reading sections', () {
+    final sections = splitTrainingSections(
+      'Events run safely when volunteers stay calm.\n\n'
+      'Keep doors and walkways clear.\n\n'
+      'If a child is lost, stay with them.',
+    );
+    expect(sections, hasLength(3));
+    expect(sections.first.title, 'Events run safely…');
+    expect(sections[1].body, 'Keep doors and walkways clear.');
+  });
+
+  test('markdown headings become reading tabs', () {
+    final sections = splitTrainingSections(
+      '# Door duty\nGreet people.\n\n# Lost children\nStay in a public area.',
+    );
+    expect(sections.map((s) => s.title), ['Door duty', 'Lost children']);
+    expect(sections.last.body, 'Stay in a public area.');
+  });
+
+  test('html lessons stay one reading', () {
+    final sections = splitTrainingSections('<p>One</p><p>Two</p>');
+    expect(sections, hasLength(1));
+    expect(sections.single.title, 'Reading');
+  });
+
   test('lesson from the volunteer RPC hides nothing the page needs', () {
     final lesson = TrainingLesson.fromRpc({
       'id': 'm1',
