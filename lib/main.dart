@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:khidmah/app.dart';
 import 'package:khidmah/core/config/env.dart';
+import 'package:khidmah/core/providers/app_providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
@@ -47,5 +49,12 @@ Future<void> main() async {
     ),
   );
 
-  runApp(const ProviderScope(child: KhidmahApp()));
+  final prefs = await SharedPreferences.getInstance();
+
+  runApp(
+    ProviderScope(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      child: const KhidmahApp(),
+    ),
+  );
 }

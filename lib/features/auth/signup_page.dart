@@ -78,10 +78,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
           );
       if (response.session != null) {
         if (!mounted) return;
-        final introDone = await ref
-            .read(preferencesServiceProvider)
-            .isVolunteerIntroComplete();
-        if (!mounted) return;
+        final introDone = ref.read(introCompleteProvider);
         context.go(introDone ? '/home' : '/intro');
       } else {
         setState(() {

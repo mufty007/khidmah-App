@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:khidmah/core/services/preferences_service.dart';
 import 'package:khidmah/data/repositories/auth_repository.dart';
@@ -27,20 +28,25 @@ final dashboardRepositoryProvider = Provider<VolunteerDashboardRepository>((
   return repo;
 });
 
+/// Loaded in `main()` before the app starts and overridden there.
+final sharedPreferencesProvider = Provider<SharedPreferences>(
+  (ref) => throw UnimplementedError('Override sharedPreferencesProvider'),
+);
+
 final preferencesServiceProvider = Provider<PreferencesService>(
-  (ref) => PreferencesService(),
+  (ref) => PreferencesService(ref.watch(sharedPreferencesProvider)),
 );
 
 final authStateProvider = StreamProvider<AuthState>((ref) {
   return ref.watch(authRepositoryProvider).authStateChanges;
 });
 
-final welcomeCompleteProvider = FutureProvider<bool>((ref) async {
-  return ref.watch(preferencesServiceProvider).isWelcomeOnboardingComplete();
+final welcomeCompleteProvider = Provider<bool>((ref) {
+  return ref.watch(preferencesServiceProvider).isWelcomeOnboardingComplete;
 });
 
-final introCompleteProvider = FutureProvider<bool>((ref) async {
-  return ref.watch(preferencesServiceProvider).isVolunteerIntroComplete();
+final introCompleteProvider = Provider<bool>((ref) {
+  return ref.watch(preferencesServiceProvider).isVolunteerIntroComplete;
 });
 
 final userRoleProvider = FutureProvider<UserRoleData>((ref) async {

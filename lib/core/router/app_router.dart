@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:khidmah/core/providers/app_providers.dart';
 import 'package:khidmah/core/providers/feature_providers.dart';
 import 'package:khidmah/core/theme/khidmah_colors.dart';
+import 'package:khidmah/data/models/user_role_data.dart';
 import 'package:khidmah/features/auth/forgot_password_page.dart';
 import 'package:khidmah/features/auth/login_page.dart';
 import 'package:khidmah/features/auth/reset_password_page.dart';
@@ -90,6 +91,75 @@ bool _isKnownRoute(String path) {
       path.startsWith('/profile/');
 }
 
+/// Decides where [uri] should really go; null means stay. The app always
+/// starts at `/welcome`, so this also picks the first screen on launch.
+@visibleForTesting
+String? resolveRedirect({
+  required Uri uri,
+  required String path,
+  required bool signedIn,
+  required bool welcomeDone,
+  required bool introDone,
+  required AsyncValue<UserRoleData> role,
+}) {
+  final isAuthRoute = _authRoutes.contains(path);
+
+  if (!signedIn) {
+    if (!welcomeDone) return path == '/welcome' ? null : '/welcome';
+    return isAuthRoute ? null : '/login';
+  }
+
+  final landing = introDone ? '/home' : '/intro';
+
+  // The welcome slides are only for signed-out people. Checked before the
+  // role loads, so reopening the app goes straight in, even offline.
+  if (path == '/welcome') return landing;
+
+  // While the role loads, never land on an undefined path (e.g. `/`).
+  if (role.isLoading) {
+    if (_isKnownRoute(path) && path != '/login' && path != '/signup') {
+      return null;
+    }
+    return landing;
+  }
+
+  if (isAuthRoute && path != '/reset-password') return landing;
+
+  if (!introDone && path != '/intro') return '/intro';
+  if (introDone && path == '/intro') return '/home';
+
+  if (role.hasValue && !role.requireValue.canAccessVolunteerApp) {
+    return '/login';
+  }
+
+  if (path == '/inbox') return '/messages';
+
+  if (path == '/growth') {
+    final tab = uri.queryParameters['tab'];
+    if (tab == 'leaderboard') return '/profile/leaderboard';
+    if (tab == 'certificates' || tab == 'certs') {
+      return '/profile/certificates';
+    }
+    final qs = uri.query;
+    return qs.isEmpty ? '/profile/growth' : '/profile/growth?$qs';
+  }
+
+  if (path == '/profile/growth') {
+    final tab = uri.queryParameters['tab'];
+    if (tab == 'leaderboard') return '/profile/leaderboard';
+    if (tab == 'certificates' || tab == 'certs') {
+      return '/profile/certificates';
+    }
+  }
+
+  final growthRedirect = _profileGrowthRedirects[path];
+  if (growthRedirect != null) return growthRedirect;
+
+  if (path == '/' || path.isEmpty || !_isKnownRoute(path)) return landing;
+
+  return null;
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authListenable = _AuthListenable(ref);
 
@@ -98,75 +168,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: '/welcome',
     refreshListenable: authListenable,
     redirect: (context, state) {
-      final session = Supabase.instance.client.auth.currentSession;
-      final path = state.matchedLocation;
-      final isAuthRoute = _authRoutes.contains(path);
-      final welcome = ref.read(welcomeCompleteProvider);
-
-      if (session == null) {
-        if (welcome.isLoading) {
-          if (path == '/welcome' || isAuthRoute) return null;
-          return '/welcome';
-        }
-        final welcomeDone = welcome.value ?? false;
-        if (!welcomeDone && path != '/welcome') return '/welcome';
-        if (welcomeDone && path == '/welcome') return '/login';
-        if (isAuthRoute) return null;
-        return welcomeDone ? '/login' : '/welcome';
-      }
-
-      final intro = ref.read(introCompleteProvider);
-      final role = ref.read(userRoleProvider);
-
-      // While async gates load, never land on an undefined path (e.g. `/`).
-      if (intro.isLoading || role.isLoading) {
-        if (_isKnownRoute(path) && path != '/login' && path != '/signup') {
-          return null;
-        }
-        return '/home';
-      }
-
-      if (isAuthRoute && path != '/reset-password') {
-        final introDone = intro.value ?? false;
-        return introDone ? '/home' : '/intro';
-      }
-
-      final introDone = intro.value ?? false;
-      if (!introDone && path != '/intro') return '/intro';
-      if (introDone && path == '/intro') return '/home';
-
-      if (role.hasValue && !role.requireValue.canAccessVolunteerApp) {
-        return '/login';
-      }
-
-      if (path == '/inbox') return '/messages';
-
-      if (path == '/growth') {
-        final tab = state.uri.queryParameters['tab'];
-        if (tab == 'leaderboard') return '/profile/leaderboard';
-        if (tab == 'certificates' || tab == 'certs') {
-          return '/profile/certificates';
-        }
-        final qs = state.uri.query;
-        return qs.isEmpty ? '/profile/growth' : '/profile/growth?$qs';
-      }
-
-      if (path == '/profile/growth') {
-        final tab = state.uri.queryParameters['tab'];
-        if (tab == 'leaderboard') return '/profile/leaderboard';
-        if (tab == 'certificates' || tab == 'certs') {
-          return '/profile/certificates';
-        }
-      }
-
-      final growthRedirect = _profileGrowthRedirects[path];
-      if (growthRedirect != null) return growthRedirect;
-
-      if (path == '/' || path.isEmpty || !_isKnownRoute(path)) {
-        return introDone ? '/home' : '/intro';
-      }
-
-      return null;
+      final signedIn = Supabase.instance.client.auth.currentSession != null;
+      return resolveRedirect(
+        uri: state.uri,
+        path: state.matchedLocation,
+        signedIn: signedIn,
+        welcomeDone: ref.read(welcomeCompleteProvider),
+        introDone: ref.read(introCompleteProvider),
+        // Only signed-in people have a role to fetch.
+        role: signedIn
+            ? ref.read(userRoleProvider)
+            : const AsyncLoading<UserRoleData>(),
+      );
     },
     errorBuilder: (context, state) => Scaffold(
       body: Center(

@@ -46,10 +46,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             password: _passwordController.text,
           );
       if (!mounted) return;
-      final introDone = await ref
-          .read(preferencesServiceProvider)
-          .isVolunteerIntroComplete();
-      if (!mounted) return;
+      final introDone = ref.read(introCompleteProvider);
       context.go(introDone ? '/home' : '/intro');
     } on AuthException catch (e) {
       setState(() {
